@@ -1,6 +1,8 @@
 import { connection } from "next/server";
 import { LineChart } from "@/components/LineChart";
+import { BenchmarkPrototype } from "./_prototype-benchmark/BenchmarkPrototype";
 import { pnlClass } from "@/lib/format";
+import { loadYearToDate } from "@/lib/flex/load-flex";
 import { loadAllocation, loadPerformance, type Analytic } from "@/lib/portfolio/load-analytics";
 
 const pct = (v: number, digits = 1, signed = false) =>
@@ -14,7 +16,7 @@ const pct = (v: number, digits = 1, signed = false) =>
 const monthLabel = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", month: "short", year: "2-digit" });
 
-function Freshness({ data }: { data: NonNullable<Analytic<unknown>> }) {
+function Freshness({ data }: { data: Exclude<Analytic<unknown>, "offline" | null> }) {
   return (
     <span className="text-sm font-normal opacity-50">
       from IBKR PortfolioAnalyst · {data.fetchedAt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
@@ -31,9 +33,10 @@ function Unavailable({ what }: { what: string }) {
   );
 }
 
-export async function PerformanceSection() {
+export async function PerformanceSection({ bench }: { bench?: string | null }) {
   await connection();
   const data = await loadPerformance();
+  if (data === "offline") return null;
   if (data === null) return <Unavailable what="Performance" />;
   const perf = data.value;
   if (perf === null) return null;
@@ -61,6 +64,8 @@ export async function PerformanceSection() {
           format={{ kind: "money", currency: perf.baseCurrency }}
         />
       </div>
+      {/* PROTOTYPE: benchmark comparison, ?bench=A|B|C */}
+      {bench && <BenchmarkPrototype variant={bench} performance={perf} />}
       {perf.monthly.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-lg border border-current/10">
           <table className="w-full text-sm">
@@ -93,6 +98,7 @@ export async function PerformanceSection() {
 export async function AllocationSection() {
   await connection();
   const data = await loadAllocation();
+  if (data === "offline") return null;
   if (data === null) return <Unavailable what="Allocation" />;
 
   return (
@@ -124,5 +130,126 @@ export async function AllocationSection() {
         ))}
       </div>
     </section>
+  );
+}
+
+export async function YearToDateSection() {
+  await connection();
+  const result = await loadYearToDate();
+
+  if (result.state === "not-configured") {
+    return (
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">This year</h2>
+        <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">
+          Realized P&amp;L and dividends need an IBKR Flex Query. Follow docs/flex-setup.md, then restart the app.
+        </p>
+      </section>
+    );
+  }
+  if (result.state === "error") {
+    return (
+      <section>
+        <h2 className="mb-3 text-lg font-semibold">This year</h2>
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="font-semibold">The Flex report could not be loaded</p>
+          <p className="mt-1">{result.message} Retrying in 10 minutes.</p>
+        </div>
+      </section>
+    );
+  }
+
+  const { ytd } = result;
+  const eur = (v: number) =>
+    new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR", signDisplay: "exceptZero" }).format(v);
+  const date = (iso: string) =>
+    new Date(`${iso}T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", day: "numeric", month: "short" });
+
+  return (
+    <section>
+      <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
+        This year
+        <span className="text-sm font-normal opacity-50">
+          {date(ytd.from)} to {date(ytd.to)} · from IBKR Flex ·{" "}
+          {result.fetchedAt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
+          {result.stale && " · refresh failed, showing last copy"}
+        </span>
+      </h2>
+      <div className="mb-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+        {[
+          { label: "Realized P&L", value: ytd.realized.totalBase },
+          { label: "Dividends (gross)", value: ytd.dividends.grossBase },
+          { label: "Withholding tax", value: ytd.dividends.withholdingBase },
+          { label: "Dividends (net)", value: ytd.dividends.netBase },
+        ].map((t) => (
+          <div key={t.label} className="rounded-lg border border-current/10 p-4">
+            <div className="text-xs uppercase tracking-wide opacity-60">{t.label}</div>
+            <div className={`mt-1 text-xl font-semibold ${pnlClass(t.value)}`}>{eur(t.value)}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 md:grid-cols-2">
+        <YtdTable
+          title="Realized per underlying (option legs combined)"
+          empty="No closed positions this year."
+          head={["Underlying", "Trades", "Realized EUR"]}
+          rows={ytd.realized.bySymbol.map((r) => [r.symbol, String(r.trades), r.realizedBase] as const)}
+          format={eur}
+        />
+        <YtdTable
+          title="Dividends per instrument"
+          empty="No dividends this year."
+          head={["Instrument", "Withheld EUR", "Net EUR"]}
+          rows={ytd.dividends.bySymbol.map((d) => [d.symbol, eur(d.withholdingBase), d.netBase] as const)}
+          format={eur}
+        />
+      </div>
+    </section>
+  );
+}
+
+function YtdTable({
+  title,
+  empty,
+  head,
+  rows,
+  format,
+}: {
+  title: string;
+  empty: string;
+  head: string[];
+  rows: (readonly [string, string, number])[];
+  format: (v: number) => string;
+}) {
+  return (
+    <div>
+      <h3 className="mb-2 text-sm font-medium">{title}</h3>
+      {rows.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">{empty}</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-current/10">
+          <table className="w-full text-sm">
+            <thead className="text-xs uppercase tracking-wide opacity-60">
+              <tr>
+                {head.map((h, i) => (
+                  <th key={h} className={`px-3 py-2 font-medium ${i === 0 ? "text-left" : "text-right"}`}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-current/10">
+              {rows.map(([name, middle, value]) => (
+                <tr key={name}>
+                  <td className="px-3 py-2">{name}</td>
+                  <td className="px-3 py-2 text-right">{middle}</td>
+                  <td className={`px-3 py-2 text-right ${pnlClass(value)}`}>{format(value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

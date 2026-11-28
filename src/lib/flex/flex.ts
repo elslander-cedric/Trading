@@ -1,0 +1,138 @@
+import { XMLParser } from "fast-xml-parser";
+
+/** Pure parsing of IBKR Flex Web Service replies and the year-to-date summary built from them. */
+
+type Attrs = Record<string, string | undefined>;
+
+export type FlexStatement = {
+  fromDate: string;
+  toDate: string;
+  trades: Attrs[];
+  cashTransactions: Attrs[];
+};
+
+export type FlexReply =
+  | { kind: "reference"; referenceCode: string }
+  | { kind: "error"; code: number; message: string }
+  | { kind: "report"; statement: FlexStatement };
+
+export type RealizedBySymbol = {
+  /** The underlying for options, so every leg of a spread lands in one row. */
+  symbol: string;
+  currency: string;
+  realized: number;
+  realizedBase: number;
+  trades: number;
+};
+
+export type DividendsBySymbol = {
+  symbol: string;
+  grossBase: number;
+  withholdingBase: number;
+  netBase: number;
+};
+
+export type YearToDate = {
+  from: string;
+  to: string;
+  realized: { totalBase: number; bySymbol: RealizedBySymbol[] };
+  dividends: { grossBase: number; withholdingBase: number; netBase: number; bySymbol: DividendsBySymbol[] };
+};
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: "",
+  parseAttributeValue: false,
+  parseTagValue: false,
+  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction"].includes(name),
+});
+
+export function parseFlexReply(xml: string): FlexReply {
+  const doc = parser.parse(xml);
+
+  if (doc.FlexQueryResponse) {
+    const statement = doc.FlexQueryResponse.FlexStatements?.FlexStatement?.[0];
+    if (!statement) throw new Error("Flex report contains no statement.");
+    return {
+      kind: "report",
+      statement: {
+        fromDate: statement.fromDate,
+        toDate: statement.toDate,
+        trades: statement.Trades?.Trade ?? [],
+        cashTransactions: statement.CashTransactions?.CashTransaction ?? [],
+      },
+    };
+  }
+
+  const response = doc.FlexStatementResponse;
+  if (response?.Status === "Success" && response.ReferenceCode) {
+    return { kind: "reference", referenceCode: String(response.ReferenceCode) };
+  }
+  if (response?.ErrorCode) {
+    return { kind: "error", code: Number(response.ErrorCode), message: String(response.ErrorMessage ?? "") };
+  }
+  throw new Error("Unrecognised Flex Web Service reply.");
+}
+
+const num = (v: string | undefined) => (v === undefined || v === "" ? 0 : Number(v));
+const isoDate = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
+
+/** Options are reported as e.g. "MA  261218C00510000"; group them under "MA". */
+function underlyingOf(t: Attrs): string {
+  if (t.underlyingSymbol) return t.underlyingSymbol;
+  const symbol = (t.symbol ?? "?").trim();
+  return t.assetCategory === "OPT" ? symbol.split(/\s+/)[0] : symbol;
+}
+
+const DIVIDEND_TYPES = new Set(["Dividends", "Payment In Lieu Of Dividends"]);
+const WITHHOLDING_TYPE = "Withholding Tax";
+
+export function buildYearToDate(statement: FlexStatement): YearToDate {
+  // Only executions: Order and Closed Lot rows repeat the same P&L.
+  const executions = statement.trades.filter((t) => !t.levelOfDetail || t.levelOfDetail === "EXECUTION");
+
+  const realized = new Map<string, RealizedBySymbol>();
+  for (const t of executions) {
+    const pnl = num(t.fifoPnlRealized);
+    if (pnl === 0) continue;
+    const symbol = underlyingOf(t);
+    const row = realized.get(symbol) ?? { symbol, currency: t.currency ?? "", realized: 0, realizedBase: 0, trades: 0 };
+    row.realized += pnl;
+    row.realizedBase += pnl * num(t.fxRateToBase || "1");
+    row.trades += 1;
+    realized.set(symbol, row);
+  }
+  const realizedRows = [...realized.values()].sort((a, b) => Math.abs(b.realizedBase) - Math.abs(a.realizedBase));
+
+  const dividends = new Map<string, DividendsBySymbol>();
+  for (const c of statement.cashTransactions) {
+    const isDividend = DIVIDEND_TYPES.has(c.type ?? "");
+    const isWithholding = c.type === WITHHOLDING_TYPE;
+    if (!isDividend && !isWithholding) continue;
+    const symbol = c.symbol || "Other";
+    const amountBase = num(c.amount) * num(c.fxRateToBase || "1");
+    const row = dividends.get(symbol) ?? { symbol, grossBase: 0, withholdingBase: 0, netBase: 0 };
+    if (isDividend) row.grossBase += amountBase;
+    else row.withholdingBase += amountBase;
+    row.netBase = row.grossBase + row.withholdingBase;
+    dividends.set(symbol, row);
+  }
+  const dividendRows = [...dividends.values()].sort((a, b) => b.netBase - a.netBase);
+  const sum = (rows: DividendsBySymbol[], key: "grossBase" | "withholdingBase" | "netBase") =>
+    rows.reduce((total, r) => total + r[key], 0);
+
+  return {
+    from: isoDate(statement.fromDate),
+    to: isoDate(statement.toDate),
+    realized: {
+      totalBase: realizedRows.reduce((total, r) => total + r.realizedBase, 0),
+      bySymbol: realizedRows,
+    },
+    dividends: {
+      grossBase: sum(dividendRows, "grossBase"),
+      withholdingBase: sum(dividendRows, "withholdingBase"),
+      netBase: sum(dividendRows, "netBase"),
+      bySymbol: dividendRows,
+    },
+  };
+}

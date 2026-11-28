@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE · Rebalancing to target weights</title>
+<style>
+  :root { --bg:#fcfcfb; --fg:#0b0b0b; --muted:#52514e; --line:#e4e3df; --accent:#2a78d6; --soft:#eef4fc; --bad:#b42318; --good:#067647; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111110; --fg:#f0efec; --muted:#c3c2b7; --line:#2e2e2c; --accent:#3987e5; --soft:#16253a; --bad:#f97066; --good:#47cd89; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .intro { color: var(--muted); max-width: 760px; }
+  .tag { display:inline-block; background:#c026d3; color:#fff; font-size:11px; font-weight:600; padding:2px 8px; border-radius:99px; letter-spacing:.04em; vertical-align: middle; }
+  .grid { display:grid; gap:24px; grid-template-columns: 1fr 1fr; margin-top: 24px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 4px; border-bottom:1px solid var(--line); }
+  td { padding:6px 4px; border-bottom:1px solid var(--line); }
+  td.n, th.n { text-align:right; }
+  .changed { background: var(--soft); }
+  .bar { height:8px; border-radius:99px; background:var(--line); position:relative; margin-top:4px; }
+  .bar > i { position:absolute; left:0; top:0; bottom:0; border-radius:99px; background:var(--accent); }
+  .bar > b { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--fg); }
+  button { font: inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--fg); padding:6px 12px; border-radius:8px; cursor:pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .controls label { display:flex; align-items:center; gap:6px; font-size:14px; }
+  input[type=number] { width: 72px; font: inherit; font-size:14px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--fg); }
+  .error { color: var(--bad); font-weight: 600; }
+  .note { color: var(--muted); font-size: 13px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; padding:8px 12px; color:var(--muted); }
+  .tabs button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  ol.steps { padding-left: 20px; }
+  ol.steps li { margin: 6px 0; }
+  ol.steps li.done { color: var(--muted); text-decoration: line-through; }
+  .lastchange { margin-top:8px; font-size:13px; color:var(--muted); }
+  .buy { color: var(--good); font-weight:600; } .sell { color: var(--bad); font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rebalancing to target weights <span class="tag">PROTOTYPE</span></h1>
+  <p class="intro">
+    <strong>Question:</strong> given target weights for ETFs, Stocks and Cash, which trades bring the account back on target,
+    and do the rules (whole shares only, a minimum order size, never selling, which instrument to buy) produce trades you'd actually want?
+    The holdings are made up. Nothing here connects to a broker; it only calculates.
+  </p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>The account</h2>
+      <div id="account"></div>
+      <div class="lastchange" id="lastchange"></div>
+    </section>
+    <section class="card">
+      <h2>Proposed trades</h2>
+      <div id="plan"></div>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Try it yourself</h2>
+      <div class="controls" style="margin-bottom:10px">
+        <label>ETFs <input type="number" id="tETF" step="5" min="0" max="100" />%</label>
+        <label>Stocks <input type="number" id="tStock" step="5" min="0" max="100" />%</label>
+        <label>Cash <input type="number" id="tCash" step="5" min="0" max="100" />%</label>
+      </div>
+      <div class="controls" style="margin-bottom:10px">
+        <label><input type="checkbox" id="whole" /> Whole shares only</label>
+        <label><input type="checkbox" id="sells" /> Allow selling</label>
+        <label>Minimum order € <input type="number" id="minOrder" step="50" min="0" /></label>
+      </div>
+      <div class="controls" style="margin-bottom:10px">
+        <label>Buy within a group:
+          <select id="spread"><option value="main">only its main holding</option><option value="proportional">spread over its holdings</option></select>
+        </label>
+      </div>
+      <div class="controls">
+        <button data-act='{"type":"deposit","amount":1000}'>Deposit €1.000</button>
+        <button data-act='{"type":"move","bucket":"Stock","pct":40}'>Stocks rise 40%</button>
+        <button data-act='{"type":"move","bucket":"Stock","pct":-25}'>Stocks fall 25%</button>
+        <button class="primary" data-act='{"type":"apply"}'>Apply the proposed trades</button>
+        <button data-act='{"type":"reset"}'>Start over</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Guided scenarios</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="scenario"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* =====================================================================
+ * Portable logic module: pure, no DOM. Could be lifted into the app.
+ * ===================================================================== */
+const Rebalance = (() => {
+  const BUCKETS = ["ETF", "Stock"];
+
+  const initialState = () => ({
+    cash: 2000,
+    holdings: [
+      { symbol: "WORLD ETF", bucket: "ETF", price: 100, shares: 60, main: true },
+      { symbol: "EM ETF", bucket: "ETF", price: 40, shares: 50 },
+      { symbol: "TECHCO", bucket: "Stock", price: 250, shares: 8, main: true },
+      { symbol: "PHARMA", bucket: "Stock", price: 120, shares: 10 },
+    ],
+    targets: { ETF: 60, Stock: 30, Cash: 10 }, // percent
+    rules: { wholeShares: false, allowSells: false, minOrder: 0, spread: "main" },
+  });
+
+  const value = (h) => h.price * h.shares;
+  const total = (s) => s.cash + s.holdings.reduce((t, h) => t + value(h), 0);
+  const bucketValue = (s, b) => s.holdings.filter((h) => h.bucket === b).reduce((t, h) => t + value(h), 0);
+
+  function weights(s) {
+    const t = total(s);
+    return { ETF: bucketValue(s, "ETF") / t, Stock: bucketValue(s, "Stock") / t, Cash: s.cash / t };
+  }
+
+  /** Turns a euro amount for one group into share orders for its holdings. */
+  function toOrders(s, bucket, amount, side) {
+    const members = s.holdings.filter((h) => h.bucket === bucket);
+    const groupValue = members.reduce((t, h) => t + value(h), 0);
+    const split = s.rules.spread === "main"
+      ? [{ h: members.find((m) => m.main) ?? members[0], share: 1 }]
+      : members.map((h) => ({ h, share: groupValue ? value(h) / groupValue : 1 / members.length }));
+    return split.map(({ h, share }) => {
+      const euros = amount * share;
+      let shares = euros / h.price;
+      shares = s.rules.wholeShares ? Math.floor(shares) : Math.round(shares * 10000) / 10000;
+      if (side === "sell") shares = Math.min(shares, h.shares);
+      return { symbol: h.symbol, bucket, side, shares, value: shares * h.price, wanted: euros };
+    });
+  }
+
+  /** The core question: which trades move the account toward the targets under the rules? */
+  function plan(s) {
+    const sum = s.targets.ETF + s.targets.Stock + s.targets.Cash;
+    if (Math.abs(sum - 100) > 0.001) {
+      return { error: `Targets add up to ${sum}%, not 100%. No trades proposed.`, orders: [], skipped: [] };
+    }
+    const t = total(s);
+    // Gaps under €1 are rounding noise, not something to trade on.
+    const gap = (b) => { const g = (s.targets[b] / 100) * t - bucketValue(s, b); return Math.abs(g) < 1 ? 0 : g; };
+    const gaps = Object.fromEntries(BUCKETS.map((b) => [b, gap(b)]));
+    const notes = [];
+
+    let sells = [];
+    if (s.rules.allowSells) {
+      for (const b of BUCKETS) if (gaps[b] < 0) sells.push(...toOrders(s, b, -gaps[b], "sell"));
+    } else if (BUCKETS.some((b) => gaps[b] < 0)) {
+      notes.push("Selling is off, so overweight groups stay overweight.");
+    }
+
+    // Cash available for buying: what we hold plus what sells bring, minus the cash we want to keep.
+    const sellProceeds = sells.reduce((t2, o) => t2 + o.value, 0);
+    const keepCash = (s.targets.Cash / 100) * t;
+    const budget = Math.max(0, s.cash + sellProceeds - keepCash);
+    const wanted = BUCKETS.filter((b) => gaps[b] > 0).reduce((t2, b) => t2 + gaps[b], 0);
+    const scale = wanted > budget ? budget / wanted : 1;
+    if (scale < 1) notes.push(`Not enough cash to reach every target: buys are scaled to ${Math.round(scale * 100)}% of what's needed.`);
+
+    let buys = [];
+    for (const b of BUCKETS) if (gaps[b] > 0) buys.push(...toOrders(s, b, gaps[b] * scale, "buy"));
+
+    const skipped = [];
+    const keep = (o) => {
+      if (o.shares <= 0) { skipped.push({ ...o, reason: `one share costs more than the €${o.wanted.toFixed(0)} available for it` }); return false; }
+      if (o.value < s.rules.minOrder) { skipped.push({ ...o, reason: `€${o.value.toFixed(0)} is below the €${s.rules.minOrder} minimum order` }); return false; }
+      return true;
+    };
+    sells = sells.filter(keep);
+    buys = buys.filter(keep);
+    return { error: null, orders: [...sells, ...buys], skipped, notes };
+  }
+
+  function applyOrders(s, orders) {
+    const holdings = s.holdings.map((h) => ({ ...h }));
+    let cash = s.cash;
+    for (const o of orders) {
+      const h = holdings.find((x) => x.symbol === o.symbol);
+      if (o.side === "buy") { h.shares += o.shares; cash -= o.value; }
+      else { h.shares -= o.shares; cash += o.value; }
+    }
+    return { ...s, holdings, cash };
+  }
+
+  /** Reducer: every button is one of these actions. */
+  function reduce(s, a) {
+    switch (a.type) {
+      case "reset": return initialState();
+      case "deposit": return { ...s, cash: s.cash + a.amount };
+      case "move": return { ...s, holdings: s.holdings.map((h) => h.bucket === a.bucket ? { ...h, price: h.price * (1 + a.pct / 100) } : h) };
+      case "setTargets": return { ...s, targets: { ...s.targets, ...a.targets } };
+      case "setRules": return { ...s, rules: { ...s.rules, ...a.rules } };
+      case "setPrice": return { ...s, holdings: s.holdings.map((h) => h.symbol === a.symbol ? { ...h, price: a.price } : h) };
+      case "setCash": return { ...s, cash: a.cash };
+      case "apply": { const p = plan(s); return p.error ? s : applyOrders(s, p.orders); }
+      default: return s;
+    }
+  }
+
+  return { initialState, reduce, plan, weights, total, value, applyOrders };
+})();
+
+/* =====================================================================
+ * Page shell: throwaway.
+ * ===================================================================== */
+const eur = (v) => new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" }).format(v);
+const pc = (v) => new Intl.NumberFormat("nl-BE", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v);
+const shares = (n) => Number.isInteger(n) ? String(n) : n.toFixed(4).replace(/0+$/, "");
+
+let state = Rebalance.initialState();
+let previous = null;
+let lastAction = "Started with the example account.";
+
+const DESCRIBE = {
+  reset: () => "Started over with the example account.",
+  deposit: (a) => `Deposited ${eur(a.amount)}.`,
+  move: (a) => `${a.bucket === "Stock" ? "Stocks" : "ETFs"} ${a.pct > 0 ? "rose" : "fell"} ${Math.abs(a.pct)}%.`,
+  setTargets: (a) => `Targets set: ${Object.entries(a.targets).map(([k, v]) => `${k} ${v}%`).join(", ")}.`,
+  setRules: (a) => `Rules changed: ${Object.entries(a.rules).map(([k, v]) => `${({ wholeShares: "whole shares", allowSells: "allow selling", minOrder: "minimum order", spread: "buy within a group" })[k]} = ${v === true ? "on" : v === false ? "off" : v}`).join(", ")}.`,
+  setPrice: (a) => `${a.symbol} now costs ${eur(a.price)} per share.`,
+  setCash: (a) => `Cash set to ${eur(a.cash)}.`,
+  apply: () => "Applied the proposed trades to the example account.",
+};
+
+function dispatch(action) {
+  previous = state;
+  state = Rebalance.reduce(state, action);
+  lastAction = DESCRIBE[action.type]?.(action) ?? action.type;
+  render();
+}
+
+function renderAccount() {
+  const w = Rebalance.weights(state);
+  const rows = state.holdings.map((h) => {
+    const before = previous?.holdings.find((p) => p.symbol === h.symbol);
+    const changed = before && (before.shares !== h.shares || before.price !== h.price);
+    return `<tr class="${changed ? "changed" : ""}"><td>${h.symbol}${h.main ? " <span class='note'>(main)</span>" : ""}</td><td>${h.bucket === "ETF" ? "ETFs" : "Stocks"}</td><td class="n">${shares(h.shares)}</td><td class="n">${eur(h.price)}</td><td class="n">${eur(Rebalance.value(h))}</td></tr>`;
+  }).join("");
+  const cashChanged = previous && previous.cash !== state.cash;
+  const groups = ["ETF", "Stock", "Cash"].map((b) => {
+    const label = { ETF: "ETFs", Stock: "Stocks", Cash: "Cash" }[b];
+    const target = state.targets[b] / 100;
+    return `<div style="margin-top:8px"><div style="display:flex;justify-content:space-between"><span>${label}</span><span>${pc(w[b])} <span class="note">target ${pc(target)}</span></span></div>
+      <div class="bar"><i style="width:${Math.min(100, w[b] * 100)}%"></i><b style="left:${Math.min(100, target * 100)}%"></b></div></div>`;
+  }).join("");
+  document.getElementById("account").innerHTML = `
+    <table><thead><tr><th>Holding</th><th>Group</th><th class="n">Shares</th><th class="n">Price</th><th class="n">Value</th></tr></thead>
+    <tbody>${rows}<tr class="${cashChanged ? "changed" : ""}"><td>Cash</td><td>Cash</td><td></td><td></td><td class="n">${eur(state.cash)}</td></tr></tbody></table>
+    <p style="margin:10px 0 0"><strong>Total ${eur(Rebalance.total(state))}</strong></p>
+    <h2 style="margin-top:16px">Weights now <span class="note">(black tick = target)</span></h2>${groups}`;
+  document.getElementById("lastchange").textContent = `Last change: ${lastAction} Highlighted rows changed.`;
+}
+
+function renderPlan() {
+  const p = Rebalance.plan(state);
+  const el = document.getElementById("plan");
+  if (p.error) { el.innerHTML = `<p class="error">${p.error}</p>`; return; }
+  const after = Rebalance.weights(Rebalance.applyOrders(state, p.orders));
+  const afterCash = Rebalance.applyOrders(state, p.orders).cash;
+  const orders = p.orders.length
+    ? `<table><thead><tr><th>Action</th><th>Holding</th><th class="n">Shares</th><th class="n">Amount</th></tr></thead><tbody>${p.orders.map((o) =>
+        `<tr><td class="${o.side}">${o.side === "buy" ? "Buy" : "Sell"}</td><td>${o.symbol}</td><td class="n">${shares(o.shares)}</td><td class="n">${eur(o.value)}</td></tr>`).join("")}</tbody></table>`
+    : `<p>No trades needed.</p>`;
+  const skipped = p.skipped.length
+    ? `<h2 style="margin-top:16px">Not proposed</h2><ul>${p.skipped.map((o) => `<li>${o.side === "buy" ? "Buy" : "Sell"} ${o.symbol}: ${o.reason}</li>`).join("")}</ul>`
+    : "";
+  const notes = p.notes.length ? `<ul class="note">${p.notes.map((n) => `<li>${n}</li>`).join("")}</ul>` : "";
+  el.innerHTML = `${orders}${skipped}${notes}
+    <h2 style="margin-top:16px">After these trades</h2>
+    <p>ETFs ${pc(after.ETF)} · Stocks ${pc(after.Stock)} · Cash ${pc(after.Cash)} <span class="note">(${eur(afterCash)} cash left)</span></p>`;
+}
+
+function syncControls() {
+  for (const b of ["ETF", "Stock", "Cash"]) document.getElementById("t" + b).value = state.targets[b];
+  document.getElementById("whole").checked = state.rules.wholeShares;
+  document.getElementById("sells").checked = state.rules.allowSells;
+  document.getElementById("minOrder").value = state.rules.minOrder;
+  document.getElementById("spread").value = state.rules.spread;
+}
+
+function render() { renderAccount(); renderPlan(); syncControls(); renderScenario(); }
+
+/* ---------- Free play ---------- */
+document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => dispatch(JSON.parse(b.dataset.act))));
+for (const b of ["ETF", "Stock", "Cash"]) document.getElementById("t" + b).addEventListener("change", (e) => dispatch({ type: "setTargets", targets: { [b]: Number(e.target.value) } }));
+document.getElementById("whole").addEventListener("change", (e) => dispatch({ type: "setRules", rules: { wholeShares: e.target.checked } }));
+document.getElementById("sells").addEventListener("change", (e) => dispatch({ type: "setRules", rules: { allowSells: e.target.checked } }));
+document.getElementById("minOrder").addEventListener("change", (e) => dispatch({ type: "setRules", rules: { minOrder: Number(e.target.value) } }));
+document.getElementById("spread").addEventListener("change", (e) => dispatch({ type: "setRules", rules: { spread: e.target.value } }));
+
+/* ---------- Guided scenarios ---------- */
+const SCENARIOS = [
+  { name: "Happy path", text: "You deposit money and rebalance with fractional shares. Watch: after applying, the weights land exactly on target.",
+    steps: [["Deposit €1.000", { type: "deposit", amount: 1000 }], ["Apply the proposed trades", { type: "apply" }]] },
+  { name: "Whole shares", text: "Same deposit, but your broker only buys whole shares. Watch: cash is left over and the weights land near, not on, the target.",
+    steps: [["Turn on whole shares only", { type: "setRules", rules: { wholeShares: true } }], ["Deposit €1.000", { type: "deposit", amount: 1000 }], ["Apply the proposed trades", { type: "apply" }]] },
+  { name: "Small trades skipped", text: "Commissions make tiny orders wasteful, so you set a €600 minimum. Watch: the €520 ETF top-up is dropped and listed under Not proposed, while the larger Stocks order stays.",
+    steps: [["Set a €600 minimum order", { type: "setRules", rules: { minOrder: 600 } }], ["Deposit €1.000", { type: "deposit", amount: 1000 }]] },
+  { name: "Can't fix without selling", text: "Stocks rally 40%, so they are overweight. With selling off, buying alone can't bring them down. Watch the note, then allow selling.",
+    steps: [["Stocks rise 40%", { type: "move", bucket: "Stock", pct: 40 }], ["Allow selling", { type: "setRules", rules: { allowSells: true } }], ["Apply the proposed trades", { type: "apply" }]] },
+  { name: "Share too expensive", text: "Little cash to spare and whole shares only. Stocks are underweight, but the €230 available can't buy one €250 TECHCO share. Watch: nothing is proposed, and the reason is shown.",
+    steps: [["Turn on whole shares only", { type: "setRules", rules: { wholeShares: true } }], ["Set cash to €1.500", { type: "setCash", cash: 1500 }]] },
+  { name: "Spread vs main", text: "Should a top-up go into one main holding, or be spread over everything in the group? Watch how the same deposit splits differently.",
+    steps: [["Deposit €3.000", { type: "deposit", amount: 3000 }], ["Spread buys over each group's holdings", { type: "setRules", rules: { spread: "proportional" } }]] },
+  { name: "Targets don't add up", text: "Something that should be refused: targets totalling 110%. Watch: no trades are proposed and the reason is shown.",
+    steps: [["Set Stocks to 40% (total 110%)", { type: "setTargets", targets: { Stock: 40 } }]] },
+];
+let activeScenario = 0;
+let stepIndex = 0;
+
+function startScenario(i) {
+  activeScenario = i; stepIndex = 0;
+  previous = null; state = Rebalance.initialState(); lastAction = `Started scenario “${SCENARIOS[i].name}” from the example account.`;
+  render();
+}
+
+function renderScenario() {
+  document.getElementById("tabs").innerHTML = SCENARIOS.map((s, i) => `<button class="${i === activeScenario ? "on" : ""}" data-tab="${i}">${s.name}</button>`).join("");
+  document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => startScenario(Number(b.dataset.tab))));
+  const s = SCENARIOS[activeScenario];
+  const steps = s.steps.map(([label], i) =>
+    `<li class="${i < stepIndex ? "done" : ""}">${i === stepIndex ? `<button class="primary" id="nextStep">${label}</button>` : label}</li>`).join("");
+  document.getElementById("scenario").innerHTML = `<p>${s.text}</p><ol class="steps">${steps}</ol>
+    ${stepIndex >= s.steps.length ? `<p class="note">Scenario finished. Pick another tab, or keep playing with the controls.</p>` : ""}
+    <button id="restart">Restart this scenario</button>`;
+  document.getElementById("nextStep")?.addEventListener("click", () => { const [, action] = s.steps[stepIndex]; stepIndex++; dispatch(action); });
+  document.getElementById("restart").addEventListener("click", () => startScenario(activeScenario));
+}
+
+startScenario(0);
+</script>
+</body>
+</html>

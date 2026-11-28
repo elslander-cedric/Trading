@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { AllocationSection, PerformanceSection } from "./AnalyticsSections";
+import { AllocationSection, PerformanceSection, YearToDateSection } from "./AnalyticsSections";
+import { LayoutPrototype } from "./_prototype-layout/LayoutPrototype";
 import { gatewayLoginUrl } from "@/lib/ibkr/gateway";
 import { money, num, pnlClass, signedMoney } from "@/lib/format";
 import { loadPortfolio } from "@/lib/portfolio/load";
@@ -9,7 +10,7 @@ import type { Portfolio, Position } from "@/lib/portfolio/model";
 
 const REFRESH_SECONDS = 15;
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/">) {
   return (
     <main className="mx-auto w-full max-w-6xl px-6 py-8">
       <header className="mb-6 flex items-baseline justify-between gap-4">
@@ -19,18 +20,40 @@ export default function Page() {
         </span>
       </header>
       <Suspense fallback={<p className="opacity-60">Loading the Account…</p>}>
+        <Body searchParams={searchParams} />
+      </Suspense>
+      <AutoRefresh seconds={REFRESH_SECONDS} />
+    </main>
+  );
+}
+
+// PROTOTYPE: ?variant= swaps in a layout prototype and ?bench= a benchmark prototype. Remove when decided.
+async function Body({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
+  const params = await searchParams;
+  const variant = typeof params.variant === "string" ? params.variant : null;
+  const bench = typeof params.bench === "string" ? params.bench : null;
+  if (variant) return <LayoutPrototype variant={variant} />;
+  return <DefaultBody bench={bench} />;
+}
+
+function DefaultBody({ bench }: { bench: string | null }) {
+  return (
+    <>
+      <Suspense fallback={<p className="opacity-60">Loading the Account…</p>}>
         <PortfolioSection />
       </Suspense>
       <div className="mt-10 space-y-10">
         <Suspense fallback={<p className="opacity-60">Loading performance…</p>}>
-          <PerformanceSection />
+          <PerformanceSection bench={bench} />
+        </Suspense>
+        <Suspense fallback={<p className="opacity-60">Loading this year&apos;s Flex report…</p>}>
+          <YearToDateSection />
         </Suspense>
         <Suspense fallback={<p className="opacity-60">Loading allocation…</p>}>
           <AllocationSection />
         </Suspense>
       </div>
-      <AutoRefresh seconds={REFRESH_SECONDS} />
-    </main>
+    </>
   );
 }
 

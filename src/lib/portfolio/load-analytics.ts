@@ -1,5 +1,5 @@
 import "server-only";
-import { gatewayGet, gatewayPost } from "../ibkr/gateway";
+import { GatewaySessionError, GatewayUnreachableError, gatewayGet, gatewayPost } from "../ibkr/gateway";
 import type { RawAccount, RawPaAllocation, RawPaPerformance } from "../ibkr/types";
 import { buildAllocation, buildPerformance, type Allocation, type Performance } from "./analytics";
 
@@ -10,7 +10,11 @@ import { buildAllocation, buildPerformance, type Allocation, type Performance } 
 const TTL_MS = 15 * 60 * 1000;
 
 type Cached<T> = { value: T; fetchedAt: Date };
-export type Analytic<T> = { value: T; fetchedAt: Date; stale: boolean } | null;
+/**
+ * "offline": the gateway is down or logged out (the page banner already says so);
+ * null: IBKR refused or failed this request and there is no earlier copy.
+ */
+export type Analytic<T> = { value: T; fetchedAt: Date; stale: boolean } | "offline" | null;
 
 // Kept on globalThis so dev-server hot reloads don't drop the cache and trip the rate limit.
 const cache = ((globalThis as { __paCache?: Map<string, Cached<unknown>> }).__paCache ??= new Map());
@@ -33,7 +37,8 @@ async function cached<T>(key: string, fetcher: () => Promise<T>): Promise<Analyt
     return { ...fresh, stale: false };
   } catch (error) {
     console.warn(`PortfolioAnalyst ${key} refresh failed:`, error instanceof Error ? error.message : error);
-    return hit ? { ...hit, stale: true } : null;
+    if (hit) return { ...hit, stale: true };
+    return error instanceof GatewaySessionError || error instanceof GatewayUnreachableError ? "offline" : null;
   }
 }
 
