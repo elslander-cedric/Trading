@@ -1,0 +1,109 @@
+# Trading
+
+A personal trading app for one person's brokerage account at LYNX (an introducing broker of Interactive Brokers).
+
+## Language
+
+**Account**:
+The single live LYNX brokerage account the app connects to. There is exactly one, and it is never simulated.
+_Avoid_: Portfolio (for the account itself), profile, user
+
+**Instrument**:
+Something tradable at the broker: a Stock, an ETF or an Option.
+_Avoid_: Security, ticker, symbol (a symbol only identifies an Instrument)
+
+**Stock**:
+A share in a single listed company.
+_Avoid_: Equity, share
+
+**ETF**:
+An exchange-traded fund, traded like a Stock but holding a basket of assets.
+_Avoid_: Fund, tracker
+
+**Option**:
+A listed contract giving the right to buy (call) or sell (put) an underlying Instrument at a strike price until expiry.
+_Avoid_: Derivative, contract (on its own)
+
+**Paper Account**:
+The simulated IBKR account linked to the Account, used only to test the app's order handling. Never used for day-to-day trading.
+_Avoid_: Demo, sandbox, test account
+
+## Portfolio
+
+**Position**:
+A holding of one Instrument in the Account, with its quantity and market value.
+_Avoid_: Holding, asset
+
+**Base Currency**:
+The currency all totals are shown in: EUR. Each Position keeps its own currency as well.
+_Avoid_: Home currency, reporting currency
+
+**Daily P&L**:
+The change in value of a Position, or of the whole Account, since the previous close.
+_Avoid_: Day change, today's gain
+
+**Unrealized P&L**:
+The difference between a Position's current market value and what was paid for it.
+_Avoid_: Paper gain, open profit
+
+## Ordering
+
+**Read-only Mode**:
+The state in which the app cannot send orders. Every session starts in it.
+_Avoid_: Safe mode, view mode
+
+**Trading Mode**:
+The state in which the app may send orders, entered only by an explicit switch for the current session.
+_Avoid_: Live mode, armed
+
+**Order Review**:
+The screen showing everything about an order before it is sent. Nothing reaches the broker without passing through it.
+_Avoid_: Confirmation, preview
+
+**Order Value Limit**:
+The maximum value a single order may have, €5,000 to start. Value means quantity × limit price for Stocks and ETFs, the premium paid for bought Options, and the Max Loss for sold Options and Combos. Anything above it is refused before reaching the Order Review.
+_Avoid_: Max order size, cap
+
+**Combo**:
+One order made of several Legs that execute together, such as an option spread.
+_Avoid_: Spread order, strategy, multi-leg order
+
+**Leg**:
+One Instrument, with its side and ratio, within a Combo.
+_Avoid_: Component, part
+
+**Max Loss**:
+The most an order's resulting position can lose if the market moves fully against it.
+_Avoid_: Risk, worst case
+
+**Defined Risk**:
+The property of an order whose Max Loss is known and finite. The app sends only Defined Risk orders.
+_Avoid_: Covered (on its own), safe trade
+
+**What-if Check**:
+IBKR's evaluation of an order's margin and commission impact without sending it. Every Order Review includes one.
+_Avoid_: Simulation, dry run
+
+**Order Journal**:
+The app's own permanent record of every order it sent, with its Order Review details and every status change.
+_Avoid_: Log, history, trade log
+
+## Connection
+
+**Gateway Session**:
+The daily login to IBKR through the Client Portal Gateway. When it expires, the app falls back to Read-only Mode until the user logs in again.
+_Avoid_: Connection, login (on its own)
+
+## Market
+
+**Underlying**:
+The Instrument an Option is written on.
+_Avoid_: Base, stock (when referring to an Option's underlying)
+
+**Option Chain**:
+All listed Options of one Underlying, arranged by expiry and strike.
+_Avoid_: Option table, chain (on its own)
+
+**Watchlist**:
+A user-chosen list of Instruments whose prices the app shows.
+_Avoid_: Favourites, list
