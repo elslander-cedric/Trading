@@ -4,6 +4,16 @@ A personal, local-only trading app for one LYNX (Interactive Brokers) Account. S
 
 ## Run it
 
+The IBKR Client Portal Gateway is not committed. See ADR 0001 for how it is set up. Once it is in `gateway/`, run:
+
+```bash
+scripts/start.sh
+```
+
+This starts the gateway and the app, unless either is already running, and opens https://localhost:5055. Log in there with your LYNX account and approve 2FA in the phone app. The script then opens http://localhost:3000 by itself. The session lasts at most a day. Ctrl-C stops whatever the script started. The gateway's output goes to `gateway/logs/gateway.out`.
+
+To do the same by hand:
+
 1. Start the IBKR Client Portal Gateway, which is not committed. See ADR 0001 for how it is set up.
 
    ```bash
