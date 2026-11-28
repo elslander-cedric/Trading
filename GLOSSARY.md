@@ -134,6 +134,36 @@ _Avoid_: Index (on its own), comparison, market
 How far the Account is below its highest Time-weighted Return so far, as a fraction of that high. The deepest Drawdown is the largest fall from a high to a later low.
 _Avoid_: Loss, dip, decline
 
+**Instrument Type**:
+One of Stock, ETF or Option, the dimension the Account's results are split by. An Option is always its own Instrument Type, whatever its Underlying. Cash belongs to none.
+_Avoid_: Product type, asset class, category
+
+**Type P&L**:
+What one Instrument Type earned in a period, in the Base Currency: realized and unrealized P&L, plus dividends net of withholding tax, minus commissions. Shown cumulatively, day by day.
+_Avoid_: Return (it is an amount, not a percentage), performance
+
+**Other**:
+The part of the Account's change in Net Liquidation Value, after deposits and withdrawals, that belongs to no Instrument Type: interest, account fees and FX results on cash. ETF + Stock + Option + Other add up to the whole.
+_Avoid_: Rest, unallocated, cash P&L
+
+## Trades
+
+**Closed Trade**:
+One round trip in one Instrument, from a Position starting at zero until it is back at zero. Partial closes and additions stay in the same Closed Trade. Legs opened together in one Combo form a single Closed Trade. An Option that expires closes on its expiry date. At assignment or exercise the Option's Closed Trade ends, and the resulting Stock Position starts a new one at that day's market price (unlike IBKR's statements, where the premium adjusts the Stock's cost basis). It counts in the period in which it closed.
+_Avoid_: Trade (for a single execution), round trip, lot
+
+**Execution**:
+A single fill reported by the broker. Several Executions make up a Closed Trade.
+_Avoid_: Trade, fill
+
+**Trade Return**:
+A Closed Trade's realized P&L, net of commissions, as a percentage of: the amount paid to open (Stocks, ETFs), the premium paid (bought Options), the premium received (sold single-Leg Options) or the Max Loss at opening (Defined Risk Combos).
+_Avoid_: ROI, yield
+
+**Win Rate**:
+The share of Closed Trades with a realized P&L above €0 after commissions.
+_Avoid_: Hit rate, success rate
+
 ## Alerts
 
 **Alert**:
