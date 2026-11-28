@@ -80,3 +80,23 @@ export const SnapshotField = {
   impliedVolatility: "7633",
   availability: "6509",
 } as const;
+
+/** One account's series inside a PortfolioAnalyst response. */
+type RawPaSeries<T> = { id: string; baseCurrency: string; start: string; end: string } & T;
+
+/** POST /pa/performance. Returns are fractions (0.05 = 5%); dates are YYYYMMDD (YYYYMM for monthly). */
+export type RawPaPerformance = {
+  pm: string; // "TWR" | "MWR"
+  cps: { freq: string; dates: string[]; data: RawPaSeries<{ returns: number[] }>[] };
+  tpps: { freq: string; dates: string[]; data: RawPaSeries<{ returns: number[] }>[] };
+  nav: { freq: string; dates: string[]; data: RawPaSeries<{ navs: number[] }>[] };
+};
+
+export type RawPaAllocationBucket = {
+  long?: { items: { id: string; name: string; weight: number }[] };
+};
+
+/** POST /pa/allocation with type "ALL". Weights are fractions of the Account. */
+export type RawPaAllocation = {
+  allocations: Partial<Record<"FINANCIAL_INSTRUMENT" | "ASSET_CLASS" | "SECTOR" | "REGION" | "COUNTRY", RawPaAllocationBucket>>;
+};

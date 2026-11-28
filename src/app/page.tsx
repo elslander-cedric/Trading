@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { AllocationSection, PerformanceSection } from "./AnalyticsSections";
 import { gatewayLoginUrl } from "@/lib/ibkr/gateway";
 import { money, num, pnlClass, signedMoney } from "@/lib/format";
 import { loadPortfolio } from "@/lib/portfolio/load";
@@ -20,6 +21,14 @@ export default function Page() {
       <Suspense fallback={<p className="opacity-60">Loading the Account…</p>}>
         <PortfolioSection />
       </Suspense>
+      <div className="mt-10 space-y-10">
+        <Suspense fallback={<p className="opacity-60">Loading performance…</p>}>
+          <PerformanceSection />
+        </Suspense>
+        <Suspense fallback={<p className="opacity-60">Loading allocation…</p>}>
+          <AllocationSection />
+        </Suspense>
+      </div>
       <AutoRefresh seconds={REFRESH_SECONDS} />
     </main>
   );

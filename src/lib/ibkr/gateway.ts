@@ -44,16 +44,22 @@ export class GatewayRequestError extends Error {
   }
 }
 
-async function request<T>(method: "GET" | "POST", path: string): Promise<T> {
+async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const json = body === undefined ? undefined : JSON.stringify(body);
   let response;
   try {
     response = await fetch(`${GATEWAY_URL}/v1/api${path}`, {
       method,
       dispatcher,
+      body: json,
       headers: {
         "User-Agent": "trading-app",
-        // IBKR's edge rejects bodiless POSTs that don't state a length.
-        ...(method === "POST" ? { "Content-Length": "0" } : {}),
+        ...(json !== undefined
+          ? { "Content-Type": "application/json" }
+          : method === "POST"
+            ? // IBKR's edge rejects bodiless POSTs that don't state a length.
+              { "Content-Length": "0" }
+            : {}),
       },
       signal: AbortSignal.timeout(10_000),
     });
@@ -67,8 +73,14 @@ async function request<T>(method: "GET" | "POST", path: string): Promise<T> {
   if (!response.ok) {
     throw new GatewayRequestError(path, response.status, await response.text());
   }
-  return (await response.json()) as T;
+  const data = (await response.json()) as unknown;
+  // Some endpoints (e.g. /pa/*) report failures as HTTP 200 with an error body.
+  if (data && typeof data === "object" && "error" in data && "statusCode" in data) {
+    const { error, statusCode } = data as { error: unknown; statusCode: unknown };
+    throw new GatewayRequestError(path, Number(statusCode), String(error));
+  }
+  return data as T;
 }
 
 export const gatewayGet = <T>(path: string) => request<T>("GET", path);
-export const gatewayPost = <T>(path: string) => request<T>("POST", path);
+export const gatewayPost = <T>(path: string, body?: unknown) => request<T>("POST", path, body);

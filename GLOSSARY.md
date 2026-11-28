@@ -107,3 +107,21 @@ _Avoid_: Option table, chain (on its own)
 **Watchlist**:
 A user-chosen list of Instruments whose prices the app shows.
 _Avoid_: Favourites, list
+
+## Performance
+
+**Net Liquidation Value**:
+What the Account would be worth if every Position were closed at current prices, cash included, in the Base Currency.
+_Avoid_: Account value, equity, balance
+
+**Time-weighted Return**:
+The Account's return with deposits and withdrawals taken out, so it measures how the investments did, not how much money was added. The app's default return measure.
+_Avoid_: Performance, gain, ROI
+
+**Money-weighted Return**:
+The Account's return including the timing and size of deposits and withdrawals: what the money actually earned.
+_Avoid_: IRR (in the interface), personal return
+
+**Allocation**:
+How the Net Liquidation Value is split across a dimension, such as instrument type or sector, as fractions of the whole.
+_Avoid_: Breakdown, exposure, diversification
