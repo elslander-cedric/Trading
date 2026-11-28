@@ -59,7 +59,7 @@ The comparison by Instrument Type and the Trades tab need more than year to date
 5. If **General Configuration** offers **Breakout by Day**, set it to **Yes**.
 6. Save. The Query ID stays the same, so `.env.local` needs no change.
 
-**History depth:** IBKR serves the four previous calendar years plus the current year to date. The app keeps each closed year in a gitignored local cache (`.cache/flex/<year>.json`), so it is fetched once. The current year comes from the usual 6-hourly fetch, so the history needs no extra request for it.
+**History depth:** IBKR serves the four previous calendar years plus the current year to date. The app keeps each closed year in a gitignored local cache (`.cache/flex/<year>.json`), so it is fetched once. The current year comes from the usual 6-hourly fetch, so the history needs no extra request for it. That fetch also passes a range (1 January to yesterday): with Breakout by Day, IBKR generated the saved Year to Date period in over 2.5 minutes, but the same days given as a range in under 10 seconds.
 
 **Checked on a real report (2026-11-28, range 2025-11-03 to 2025-11-28):**
 - A date range in the request (`fd`/`td`) overrides the saved Year to Date period.

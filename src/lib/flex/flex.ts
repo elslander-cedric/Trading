@@ -11,10 +11,23 @@ export type FlexStatement = {
   cashTransactions: Attrs[];
 };
 
+/** One trading day of a report run with "Breakout by Day". */
+export type FlexDay = {
+  date: string; // ISO
+  /** Only starting value, ending value and TWR are filled per day; the component fields stay 0. */
+  changeInNav: Attrs | undefined;
+  priorPeriodPositions: Attrs[];
+  trades: Attrs[];
+  cashTransactions: Attrs[];
+  /** Base Currency per unit of each currency, on that day. */
+  conversionRates: Record<string, number>;
+};
+
 export type FlexReply =
   | { kind: "reference"; referenceCode: string }
   | { kind: "error"; code: number; message: string }
-  | { kind: "report"; statement: FlexStatement };
+  /** `statement` is all days merged into one period. */
+  | { kind: "report"; statement: FlexStatement; days: FlexDay[] };
 
 export type RealizedBySymbol = {
   /** The underlying for options, so every leg of a spread lands in one row. */
@@ -44,15 +57,34 @@ const parser = new XMLParser({
   attributeNamePrefix: "",
   parseAttributeValue: false,
   parseTagValue: false,
-  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction"].includes(name),
+  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate"].includes(name),
 });
 
 type RawStatement = {
   fromDate: string;
   toDate: string;
+  ChangeInNAV?: Attrs;
+  PriorPeriodPositions?: { PriorPeriodPosition?: Attrs[] };
   Trades?: { Trade?: Attrs[] };
   CashTransactions?: { CashTransaction?: Attrs[] };
+  ConversionRates?: { ConversionRate?: Attrs[] };
 };
+
+/** Cash transactions can come both as a SUMMARY and a DETAIL row; keep one of each. */
+const isDetail = (row: Attrs) => !row.levelOfDetail || row.levelOfDetail === "DETAIL";
+
+function toDay(s: RawStatement): FlexDay {
+  return {
+    date: isoDate(s.fromDate),
+    changeInNav: s.ChangeInNAV,
+    priorPeriodPositions: s.PriorPeriodPositions?.PriorPeriodPosition ?? [],
+    trades: s.Trades?.Trade ?? [],
+    cashTransactions: (s.CashTransactions?.CashTransaction ?? []).filter(isDetail),
+    conversionRates: Object.fromEntries(
+      (s.ConversionRates?.ConversionRate ?? []).map((r) => [r.fromCurrency ?? "", Number(r.rate)]),
+    ),
+  };
+}
 
 export function parseFlexReply(xml: string): FlexReply {
   const doc = parser.parse(xml);
@@ -61,14 +93,16 @@ export function parseFlexReply(xml: string): FlexReply {
     // With "Breakout by Day" on, IBKR sends one statement per trading day, in date order.
     const statements: RawStatement[] = doc.FlexQueryResponse.FlexStatements?.FlexStatement ?? [];
     if (statements.length === 0) throw new Error("Flex report contains no statement.");
+    const days = statements.map(toDay);
     return {
       kind: "report",
       statement: {
         fromDate: statements[0].fromDate,
         toDate: statements[statements.length - 1].toDate,
-        trades: statements.flatMap((s) => s.Trades?.Trade ?? []),
-        cashTransactions: statements.flatMap((s) => s.CashTransactions?.CashTransaction ?? []),
+        trades: days.flatMap((d) => d.trades),
+        cashTransactions: days.flatMap((d) => d.cashTransactions),
       },
+      days,
     };
   }
 
@@ -143,4 +177,15 @@ export function buildYearToDate(statement: FlexStatement): YearToDate {
       bySymbol: dividendRows,
     },
   };
+}
+
+const yyyymmdd = (d: Date) => d.toISOString().slice(0, 10).replaceAll("-", "");
+
+/**
+ * From 1 January to yesterday, the last day with a statement, as YYYYMMDD. An explicit range,
+ * because IBKR generates the saved "Year to Date" period with daily breakout far more slowly.
+ */
+export function currentYearRange(now: Date): { from: string; to: string } {
+  const yesterday = new Date(now.getTime() - 86_400_000);
+  return { from: `${yesterday.getUTCFullYear()}0101`, to: yyyymmdd(yesterday) };
 }

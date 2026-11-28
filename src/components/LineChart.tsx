@@ -3,10 +3,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 type Point = { date: string; value: number };
-export type ChartSeries = { name: string; points: Point[] };
+/** `color` pins a series to a colour, so it keeps it when other series come and go. */
+export type ChartSeries = { name: string; points: Point[]; color?: string };
 type Props = {
   title: string;
-  /** Up to three series. The first one sets the date axis; others are matched to it by date. */
+  /** Up to five series. The first one sets the date axis; others are matched to it by date. */
   series: ChartSeries[];
   format: { kind: "percent" } | { kind: "money"; currency: string };
   /** Draw a baseline at zero (for returns). */
@@ -15,7 +16,7 @@ type Props = {
 
 /** Drawn in real pixels (width measured) so text and strokes never scale. */
 const H = 220;
-const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
+const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)"];
 
 function formatValue(v: number, f: Props["format"], compact = false): string {
   if (f.kind === "percent") {
@@ -138,7 +139,7 @@ export function LineChart({ title, series, format, zeroLine }: Props) {
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {series.map((s, k) => (
             <li key={s.name} className="flex items-center gap-2">
-              <span className="inline-block h-0.5 w-5 rounded" style={{ background: COLORS[k] }} />
+              <span className="inline-block h-0.5 w-5 rounded" style={{ background: series[k].color ?? COLORS[k] }} />
               {s.name}
             </li>
           ))}
@@ -185,7 +186,7 @@ export function LineChart({ title, series, format, zeroLine }: Props) {
         ))}
         {/* Draw the Account last so it sits on top. */}
         {[...geo.paths.keys()].reverse().map((k) => (
-          <path key={k} d={geo.paths[k]} fill="none" stroke={COLORS[k]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path key={k} d={geo.paths[k]} fill="none" stroke={series[k].color ?? COLORS[k]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {multi &&
           endLabels(series.map((s, k) => ({ name: s.name, value: lastOf(k), y: lastOf(k) === null ? null : geo.y(lastOf(k)!) }))).map((l) => (
@@ -198,7 +199,7 @@ export function LineChart({ title, series, format, zeroLine }: Props) {
             <line x1={geo.x(active)} x2={geo.x(active)} y1={PAD.top} y2={H - PAD.bottom} stroke="var(--text-secondary)" strokeWidth={1} />
             {values.map((vs, k) =>
               vs[active] === null ? null : (
-                <circle key={k} cx={geo.x(active)} cy={geo.y(vs[active]!)} r={4.5} fill={COLORS[k]} stroke="var(--background)" strokeWidth={2} />
+                <circle key={k} cx={geo.x(active)} cy={geo.y(vs[active]!)} r={4.5} fill={series[k].color ?? COLORS[k]} stroke="var(--background)" strokeWidth={2} />
               ),
             )}
           </g>
@@ -218,7 +219,7 @@ export function LineChart({ title, series, format, zeroLine }: Props) {
           </div>
           {series.map((s, k) => (
             <div key={s.name} className="flex items-center gap-2">
-              {multi && <span className="inline-block h-0.5 w-3" style={{ background: COLORS[k] }} />}
+              {multi && <span className="inline-block h-0.5 w-3" style={{ background: series[k].color ?? COLORS[k] }} />}
               <span className="font-semibold">{values[k][active] === null ? "—" : formatValue(values[k][active]!, format)}</span>
               {multi && <span className="text-[var(--text-secondary)]">{s.name}</span>}
             </div>

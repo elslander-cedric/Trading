@@ -9,7 +9,7 @@ The single live LYNX brokerage account the app connects to. There is exactly one
 _Avoid_: Portfolio (for the account itself), profile, user
 
 **Instrument**:
-Something tradable at the broker: a Stock, an ETF or an Option.
+Something tradable at the broker: a Stock, an ETF, an Option or a CFD.
 _Avoid_: Security, ticker, symbol (a symbol only identifies an Instrument)
 
 **Stock**:
@@ -22,6 +22,10 @@ _Avoid_: Fund, tracker
 
 **Option**:
 A listed contract giving the right to buy (call) or sell (put) an underlying Instrument at a strike price until expiry.
+_Avoid_: Derivative, contract (on its own)
+
+**CFD**:
+A contract for difference: it pays the change in an underlying's price without owning it. Traded on the Account in 2023 and 2024.
 _Avoid_: Derivative, contract (on its own)
 
 **Paper Account**:
@@ -135,7 +139,7 @@ How far the Account is below its highest Time-weighted Return so far, as a fract
 _Avoid_: Loss, dip, decline
 
 **Instrument Type**:
-One of Stock, ETF or Option, the dimension the Account's results are split by. An Option is always its own Instrument Type, whatever its Underlying. Cash belongs to none.
+One of ETF, Stock, Option or CFD, the dimension the Account's results are split by. An Option or CFD is always its own Instrument Type, whatever its Underlying. Cash belongs to none.
 _Avoid_: Product type, asset class, category
 
 **Type P&L**:
@@ -143,7 +147,7 @@ What one Instrument Type earned in a period, in the Base Currency: realized and 
 _Avoid_: Return (it is an amount, not a percentage), performance
 
 **Other**:
-The part of the Account's change in Net Liquidation Value, after deposits and withdrawals, that belongs to no Instrument Type: interest, account fees and FX results on cash. ETF + Stock + Option + Other add up to the whole.
+The part of the Account's change in Net Liquidation Value, after deposits and withdrawals, that belongs to no Instrument Type: interest, account fees and currency results, both on cash and on Positions held in other currencies. The Instrument Types plus Other add up to the whole.
 _Avoid_: Rest, unallocated, cash P&L
 
 ## Trades

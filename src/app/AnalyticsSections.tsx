@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import { LineChart } from "@/components/LineChart";
+import { TypeComparison } from "@/components/TypeComparison";
+import { loadTypeHistory } from "@/lib/history/load-history";
 import { pct, pnlClass } from "@/lib/format";
 import { cumulativeOnDates } from "@/lib/benchmark/benchmark";
 import { loadBenchmarks } from "@/lib/benchmark/load";
@@ -291,5 +293,35 @@ function YtdTable({
         </div>
       )}
     </div>
+  );
+}
+
+/** Performance tab: cumulative P&L per Instrument Type, from the Flex history. */
+export async function TypeComparisonSection() {
+  await connection();
+  const history = await loadTypeHistory();
+  const box = "rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60";
+  if (history.state === "not-configured") return <p className={box}>Set up Flex (docs/flex-setup.md) to compare types.</p>;
+  if (history.state === "error") return <p className={box}>The history is not available: {history.message}</p>;
+
+  const { pending, error } = history.backfill;
+  return (
+    <section>
+      <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
+        P&amp;L per type
+        <span className="text-xs font-normal opacity-60">
+          Flex data of {history.fetchedAt.toLocaleString("nl-BE")}
+          {history.stale && " (refresh failed, showing the last report)"}
+        </span>
+      </h2>
+      {pending.length > 0 && (
+        <p className="mb-3 text-xs opacity-60">
+          {error
+            ? `Fetching earlier years failed (${error}); it will be retried.`
+            : `Fetching earlier years from IBKR (${pending.join(", ")}); they appear here when ready.`}
+        </p>
+      )}
+      <TypeComparison days={history.days} today={new Date().toISOString().slice(0, 10)} baseCurrency="EUR" />
+    </section>
   );
 }

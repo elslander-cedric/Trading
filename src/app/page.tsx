@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Tabs } from "@/components/Tabs";
-import { AllocationSection, PerformanceSection, YearToDateSection } from "./AnalyticsSections";
+import { AllocationSection, PerformanceSection, TypeComparisonSection, YearToDateSection } from "./AnalyticsSections";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
 
@@ -52,9 +52,14 @@ export default function Page() {
             id: "performance",
             label: "Performance",
             content: (
-              <Suspense fallback={loading("performance")}>
-                <PerformanceSection />
-              </Suspense>
+              <div className="space-y-10">
+                <Suspense fallback={loading("performance")}>
+                  <PerformanceSection />
+                </Suspense>
+                <Suspense fallback={loading("P&L per type")}>
+                  <TypeComparisonSection />
+                </Suspense>
+              </div>
             ),
           },
           {

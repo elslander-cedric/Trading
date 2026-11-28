@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildYearToDate, parseFlexReply } from "./flex";
+import { buildYearToDate, currentYearRange, parseFlexReply } from "./flex";
 
 const sendSuccess = `<FlexStatementResponse timestamp="28 November, 2026 11:00 AM EST">
 <Status>Success</Status>
@@ -141,5 +141,61 @@ describe("a report broken out by day", () => {
     expect(y.to).toBe("2026-11-27");
     expect(y.realized.totalBase).toBe(150);
     expect(y.dividends.grossBase).toBe(9);
+  });
+});
+
+describe("cash transactions reported at two levels of detail", () => {
+  const both = `<FlexQueryResponse queryName="trading-app-ytd" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U1" fromDate="20260331" toDate="20260331" period="" whenGenerated="20261128;050000">
+<CashTransactions>
+<CashTransaction type="Dividends" symbol="IUSA" currency="EUR" fxRateToBase="1" amount="1.68" levelOfDetail="SUMMARY" />
+<CashTransaction type="Dividends" symbol="IUSA" currency="EUR" fxRateToBase="1" amount="1.68" levelOfDetail="DETAIL" />
+</CashTransactions>
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>`;
+
+  it("counts each dividend once, from the DETAIL rows", () => {
+    const r = parseFlexReply(both);
+    if (r.kind !== "report") throw new Error("expected a report");
+    expect(buildYearToDate(r.statement).dividends.grossBase).toBeCloseTo(1.68, 6);
+    expect(r.days[0].cashTransactions).toHaveLength(1);
+  });
+});
+
+describe("the days of a report", () => {
+  const day = `<FlexQueryResponse queryName="trading-app-ytd" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U1" fromDate="20251118" toDate="20251118" period="" whenGenerated="20261128;050000">
+<ChangeInNAV currency="EUR" fromDate="20251118" toDate="20251118" startingValue="397.5" endingValue="391.2" twr="-1.58" />
+<PriorPeriodPositions>
+<PriorPeriodPosition currency="USD" fxRateToBase="0.86351" assetCategory="STK" subCategory="ETF" symbol="RENW" date="20251118" price="13.156" priorMtmPnl="-7.74" />
+</PriorPeriodPositions>
+<ConversionRates>
+<ConversionRate reportDate="20251118" fromCurrency="USD" toCurrency="EUR" rate="0.86351" />
+</ConversionRates>
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>`;
+
+  it("keeps each day's NAV change, Prior Period Positions and conversion rates", () => {
+    const r = parseFlexReply(day);
+    if (r.kind !== "report") throw new Error("expected a report");
+    const d = r.days[0];
+    expect(d.date).toBe("2025-11-18");
+    expect(d.changeInNav?.endingValue).toBe("391.2");
+    expect(d.priorPeriodPositions).toHaveLength(1);
+    expect(d.conversionRates).toEqual({ USD: 0.86351 });
+  });
+});
+
+describe("currentYearRange", () => {
+  it("runs from 1 January to yesterday", () => {
+    expect(currentYearRange(new Date("2026-11-28T10:00:00Z"))).toEqual({ from: "20260101", to: "20261127" });
+  });
+
+  it("covers last year on 1 January, when this year has no statement yet", () => {
+    expect(currentYearRange(new Date("2027-01-01T10:00:00Z"))).toEqual({ from: "20260101", to: "20261231" });
   });
 });
