@@ -125,3 +125,11 @@ _Avoid_: IRR (in the interface), personal return
 **Allocation**:
 How the Net Liquidation Value is split across a dimension, such as instrument type or sector, as fractions of the whole.
 _Avoid_: Breakdown, exposure, diversification
+
+**Benchmark**:
+A market index the Account's Time-weighted Return is compared with, tracked through an accumulating ETF so dividends are included: MSCI World (IWDA) and S&P 500 (SXR8).
+_Avoid_: Index (on its own), comparison, market
+
+**Drawdown**:
+How far the Account is below its highest Time-weighted Return so far, as a fraction of that high. The deepest Drawdown is the largest fall from a high to a later low.
+_Avoid_: Loss, dip, decline

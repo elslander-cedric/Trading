@@ -17,6 +17,8 @@ A personal, local-only trading app for one LYNX (Interactive Brokers) Account. S
    npm run dev
    ```
 
+Optional: for realized P&L and dividends this year, set up an IBKR Flex Query and token as described in [docs/flex-setup.md](docs/flex-setup.md).
+
 The app listens only on 127.0.0.1. Only its server talks to the gateway; the browser never does. To use a different gateway address, set `IBKR_GATEWAY_URL`. It must point at this machine.
 
 ## Test

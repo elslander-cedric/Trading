@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import {
   GatewaySessionError,
   GatewayUnreachableError,
@@ -61,7 +62,7 @@ async function allPositions(accountId: string): Promise<RawPosition[]> {
   }
 }
 
-export async function loadPortfolio(): Promise<PortfolioResult> {
+async function loadPortfolioUncached(): Promise<PortfolioResult> {
   try {
     const status = await gatewayPost<RawAuthStatus>("/iserver/auth/status");
     if (!status.authenticated) return { state: "logged-out" };
@@ -106,3 +107,6 @@ export async function loadPortfolio(): Promise<PortfolioResult> {
     throw error;
   }
 }
+
+/** Deduplicated per request: the status line and several tabs share one set of gateway calls. */
+export const loadPortfolio = cache(loadPortfolioUncached);
