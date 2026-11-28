@@ -10,7 +10,7 @@ The IBKR Client Portal Gateway is not committed. See ADR 0001 for how it is set 
 scripts/start.sh
 ```
 
-This starts the gateway and the app, unless either is already running, and opens https://localhost:5055. Log in there with your LYNX account and approve 2FA in the phone app. The script then opens http://localhost:3000 by itself. The session lasts at most a day. Ctrl-C stops whatever the script started. The gateway's output goes to `gateway/logs/gateway.out`.
+This starts the gateway and the app, unless either is already running, and opens https://localhost:5055. A gateway that is running but logged out is restarted first: after a network drop it keeps a stale login and 2FA approvals never reach it. So if 2FA hangs, run the script again. Log in there with your LYNX account and approve 2FA in the phone app. The script then opens http://localhost:3000 by itself. The session lasts at most a day. Ctrl-C stops whatever the script started. The gateway's output goes to `gateway/logs/gateway.out`.
 
 To do the same by hand:
 

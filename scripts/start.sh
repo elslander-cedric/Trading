@@ -1,6 +1,8 @@
 #!/bin/bash
 # Start the IBKR Client Portal Gateway and the app, then open the gateway login page.
-# Anything already running is reused. Ctrl-C stops what this script started.
+# A running app is reused, and so is a running gateway that is logged in. A running
+# gateway that is logged out is restarted first (see "Stale gateway" below).
+# Ctrl-C stops what this script started.
 
 set -euo pipefail
 
@@ -34,16 +36,49 @@ wait_for_port() {
   exit 1
 }
 
-# 1. Gateway
-if listening "$GATEWAY_PORT"; then
-  echo "Gateway already running on port $GATEWAY_PORT."
-else
+logged_in() {
+  # IBKR's edge rejects requests without a User-Agent, and bodiless POSTs without a length.
+  curl -sk -A trading-app -d '' --max-time 5 "$LOGIN_URL/v1/api/iserver/auth/status" 2>/dev/null \
+    | grep -q '"authenticated":true'
+}
+
+start_gateway() {
   [ -x "$ROOT/gateway/bin/run.sh" ] || { echo "No gateway at $ROOT/gateway. See docs/adr/0001." >&2; exit 1; }
   command -v java >/dev/null || { echo "Java not found; the gateway needs it." >&2; exit 1; }
   echo "Starting gateway (log: gateway/logs/gateway.out)..."
   (cd "$ROOT/gateway" && exec bin/run.sh root/conf.yaml) >"$LOG_DIR/gateway.out" 2>&1 &
   pids+=($!)
   wait_for_port "$GATEWAY_PORT" "Gateway"
+}
+
+# Stale gateway: when the network drops (Wi-Fi change, sleep), IBKR ends the session
+# but the gateway process keeps its old login state. A new login through that process
+# hangs at 2FA: the phone approval never reaches it. A fresh process logs in fine,
+# so a logged-out gateway is always restarted before the login page opens.
+stop_gateway() {
+  local pid
+  pid=$(lsof -nP -t -iTCP:"$GATEWAY_PORT" -sTCP:LISTEN 2>/dev/null || true)
+  [ -n "$pid" ] || return 0
+  if ! ps -o command= -p "$pid" | grep -q 'clientportal.gw.GatewayStart'; then
+    echo "Port $GATEWAY_PORT is used by something other than the gateway (pid $pid); not stopping it." >&2
+    exit 1
+  fi
+  echo "Gateway is running but logged out; restarting it so 2FA starts from a clean state..."
+  kill "$pid"
+  for _ in $(seq 1 20); do
+    listening "$GATEWAY_PORT" || return 0
+    sleep 0.5
+  done
+  echo "Gateway (pid $pid) did not stop within 10s." >&2
+  exit 1
+}
+
+# 1. Gateway
+if listening "$GATEWAY_PORT" && logged_in; then
+  echo "Gateway already running and logged in."
+else
+  listening "$GATEWAY_PORT" && stop_gateway
+  start_gateway
 fi
 
 # 2. App
@@ -57,12 +92,6 @@ else
 fi
 
 # 3. Login page, then the app once the gateway session is authenticated
-logged_in() {
-  # IBKR's edge rejects requests without a User-Agent, and bodiless POSTs without a length.
-  curl -sk -A trading-app -d '' --max-time 5 "$LOGIN_URL/v1/api/iserver/auth/status" 2>/dev/null \
-    | grep -q '"authenticated":true'
-}
-
 if logged_in; then
   echo "Already logged in."
 else
