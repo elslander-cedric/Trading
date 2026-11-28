@@ -47,19 +47,27 @@ const parser = new XMLParser({
   isArray: (name) => ["FlexStatement", "Trade", "CashTransaction"].includes(name),
 });
 
+type RawStatement = {
+  fromDate: string;
+  toDate: string;
+  Trades?: { Trade?: Attrs[] };
+  CashTransactions?: { CashTransaction?: Attrs[] };
+};
+
 export function parseFlexReply(xml: string): FlexReply {
   const doc = parser.parse(xml);
 
   if (doc.FlexQueryResponse) {
-    const statement = doc.FlexQueryResponse.FlexStatements?.FlexStatement?.[0];
-    if (!statement) throw new Error("Flex report contains no statement.");
+    // With "Breakout by Day" on, IBKR sends one statement per trading day, in date order.
+    const statements: RawStatement[] = doc.FlexQueryResponse.FlexStatements?.FlexStatement ?? [];
+    if (statements.length === 0) throw new Error("Flex report contains no statement.");
     return {
       kind: "report",
       statement: {
-        fromDate: statement.fromDate,
-        toDate: statement.toDate,
-        trades: statement.Trades?.Trade ?? [],
-        cashTransactions: statement.CashTransactions?.CashTransaction ?? [],
+        fromDate: statements[0].fromDate,
+        toDate: statements[statements.length - 1].toDate,
+        trades: statements.flatMap((s) => s.Trades?.Trade ?? []),
+        cashTransactions: statements.flatMap((s) => s.CashTransactions?.CashTransaction ?? []),
       },
     };
   }

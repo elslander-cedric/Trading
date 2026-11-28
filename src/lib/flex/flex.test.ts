@@ -109,3 +109,37 @@ describe("buildYearToDate", () => {
     expect(y.dividends.netBase).toBe(0);
   });
 });
+
+describe("a report broken out by day", () => {
+  const daily = `<FlexQueryResponse queryName="trading-app-ytd" type="AF">
+<FlexStatements count="3">
+<FlexStatement accountId="U1" fromDate="20260102" toDate="20260102" period="" whenGenerated="20261128;050000">
+<Trades>
+<Trade levelOfDetail="EXECUTION" symbol="ASML" currency="EUR" fxRateToBase="1" assetCategory="STK" fifoPnlRealized="100" />
+</Trades>
+<CashTransactions />
+</FlexStatement>
+<FlexStatement accountId="U1" fromDate="20260105" toDate="20260105" period="" whenGenerated="20261128;050000">
+<Trades />
+<CashTransactions>
+<CashTransaction type="Dividends" symbol="LLY" currency="USD" fxRateToBase="0.9" amount="10" />
+</CashTransactions>
+</FlexStatement>
+<FlexStatement accountId="U1" fromDate="20261127" toDate="20261127" period="" whenGenerated="20261128;050000">
+<Trades>
+<Trade levelOfDetail="EXECUTION" symbol="ASML" currency="EUR" fxRateToBase="1" assetCategory="STK" fifoPnlRealized="50" />
+</Trades>
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>`;
+
+  it("reads every daily statement, spanning the first to the last day", () => {
+    const r = parseFlexReply(daily);
+    if (r.kind !== "report") throw new Error("expected a report");
+    const y = buildYearToDate(r.statement);
+    expect(y.from).toBe("2026-01-02");
+    expect(y.to).toBe("2026-11-27");
+    expect(y.realized.totalBase).toBe(150);
+    expect(y.dividends.grossBase).toBe(9);
+  });
+});

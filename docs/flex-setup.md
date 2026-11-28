@@ -61,7 +61,10 @@ The comparison by Instrument Type and the Trades tab need more than year to date
 
 **History depth:** IBKR serves the four previous calendar years plus the current year to date. The app keeps each closed year in a gitignored local cache (`.cache/flex/<year>.json`), so it is fetched once. The current year comes from the usual 6-hourly fetch, so the history needs no extra request for it.
 
-**Still to confirm on the first real report:**
-- that a date range in the request overrides the saved period (if not, a second query with its own ID is the fallback);
-- that Prior Period Positions comes per day;
-- the XML attribute name for realized P&L on Trades.
+**Checked on a real report (2026-11-28, range 2025-11-03 to 2025-11-28):**
+- A date range in the request (`fd`/`td`) overrides the saved Year to Date period.
+- With Breakout by Day on, the reply holds **one `FlexStatement` per trading day**, each with its own sections. Any parser must read all of them, not just the first.
+- **Prior Period Positions** has one row per position per day, with `date`, `price`, `priorMtmPnl` (in the position's currency) and `fxRateToBase`. It has no quantity or position value. A position appears from the day after it was opened. The opening day's MTM is in the Trade's `mtmPnl`.
+- **Trades** has `fifoPnlRealized`, `mtmPnl`, `openCloseIndicator` (O/C), `notes` and `ibCommission`.
+- Both sections have `subCategory="ETF"` for ETFs, so Flex tells ETFs from Stocks without `/trsrv/secdef`.
+- **Change in NAV** moves on days without positions (FX on non-EUR cash), which is what the Other line captures.
