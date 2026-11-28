@@ -133,3 +133,17 @@ _Avoid_: Index (on its own), comparison, market
 **Drawdown**:
 How far the Account is below its highest Time-weighted Return so far, as a fraction of that high. The deepest Drawdown is the largest fall from a high to a later low.
 _Avoid_: Loss, dip, decline
+
+## Alerts
+
+**Alert**:
+A condition on an Instrument (price above or below a level, or an Option within N days of expiry) that notifies the user once it is met. It is watching, notified, waiting to re-arm, snoozed, ended or off.
+_Avoid_: Notification (that is what an Alert sends), alarm, trigger
+
+**Re-arm Gap**:
+How far the price must move back past an Alert's level, as a percentage, before a repeating Alert watches again. It stops one wobble around the level from notifying over and over.
+_Avoid_: Hysteresis (in the interface), cooldown, buffer
+
+**Snooze**:
+Pausing an Alert until a later day. When the snooze ends, the Alert notifies again if its condition still holds.
+_Avoid_: Mute, pause
