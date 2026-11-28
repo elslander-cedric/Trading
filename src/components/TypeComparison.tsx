@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { LineChart } from "./LineChart";
+import { PeriodPicker } from "./PeriodPicker";
 import { cumulativeTypePnl, type DayTypePnl, type LineName } from "@/lib/history/type-pnl";
+import { periods } from "@/lib/history/periods";
 import { pnlClass, signedMoney } from "@/lib/format";
 
 /** Cumulative Type P&L per Instrument Type, with a period selector. */
@@ -20,23 +22,8 @@ const LABEL: Record<LineName, string> = { ETF: "ETFs", Stock: "Stocks", Option: 
 const longDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 
-type Period = { id: string; label: string; from: string; to: string };
-
-function periods(days: DayTypePnl[], today: string): Period[] {
-  const year = today.slice(0, 4);
-  const yearAgo = `${Number(year) - 1}${today.slice(4)}`;
-  const first = days[0]?.date ?? today;
-  const years = [...new Set(days.map((d) => d.date.slice(0, 4)))].sort().reverse();
-  return [
-    { id: "ytd", label: "YTD", from: `${year}-01-01`, to: today },
-    { id: "1y", label: "1Y", from: yearAgo, to: today },
-    { id: "all", label: "All", from: first, to: today },
-    ...years.filter((y) => y !== year).map((y) => ({ id: y, label: y, from: `${y}-01-01`, to: `${y}-12-31` })),
-  ];
-}
-
 export function TypeComparison({ days, today, baseCurrency }: { days: DayTypePnl[]; today: string; baseCurrency: string }) {
-  const options = useMemo(() => periods(days, today), [days, today]);
+  const options = useMemo(() => periods(days.map((d) => d.date), today), [days, today]);
   const [periodId, setPeriodId] = useState("ytd");
   const period = options.find((p) => p.id === periodId) ?? options[0];
   const c = useMemo(() => cumulativeTypePnl(days, period.from, period.to), [days, period]);
@@ -44,19 +31,7 @@ export function TypeComparison({ days, today, baseCurrency }: { days: DayTypePnl
 
   return (
     <div className="space-y-4">
-      <div role="radiogroup" aria-label="Period" className="flex flex-wrap gap-1">
-        {options.map((p) => (
-          <button
-            key={p.id}
-            role="radio"
-            aria-checked={p.id === period.id}
-            onClick={() => setPeriodId(p.id)}
-            className={`rounded-md border px-3 py-1 text-sm ${p.id === period.id ? "border-current font-semibold" : "border-current/15 opacity-70 hover:opacity-100"}`}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+      <PeriodPicker options={options} value={period.id} onChange={setPeriodId} />
 
       {c.lines.length === 0 ? (
         <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">No activity in this period.</p>

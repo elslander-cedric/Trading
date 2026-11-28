@@ -13,7 +13,7 @@ const FIELDS = {
   priorPeriodPositions: [...INSTRUMENT, "priorMtmPnl", "price"],
   trades: [
     ...INSTRUMENT,
-    "tradeID", "ibOrderID", "transactionType", "levelOfDetail", "tradeDate", "dateTime", "buySell", "quantity",
+    "tradeID", "ibOrderID", "ibExecID", "transactionType", "levelOfDetail", "tradeDate", "dateTime", "buySell", "quantity",
     "tradePrice", "closePrice", "mtmPnl", "fifoPnlRealized", "ibCommission", "ibCommissionCurrency", "openCloseIndicator", "notes",
   ],
   cashTransactions: [...INSTRUMENT, "type", "amount", "dateTime"],

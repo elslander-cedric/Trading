@@ -100,7 +100,19 @@ function startBackfill(missing: number[], oldest: number) {
     });
 }
 
-export async function loadTypeHistory(): Promise<HistoryResult> {
+export type HistoryDaysResult =
+  | {
+      state: "ok";
+      /** Every day of the history, oldest first. */
+      days: FlexDay[];
+      fetchedAt: Date;
+      stale: boolean;
+      backfill: { pending: number[]; error: string | null };
+    }
+  | { state: "not-configured" }
+  | { state: "error"; message: string };
+
+export async function loadHistoryDays(): Promise<HistoryDaysResult> {
   const current = await loadCurrentYear();
   if (current.state !== "ok") return current;
 
@@ -116,13 +128,17 @@ export async function loadTypeHistory(): Promise<HistoryResult> {
     .filter((d): d is FlexDay[] => d !== null)
     .reverse()
     .flat();
-  const days = [...pastDays, ...current.report.days].map(dayTypePnl);
-
   return {
     state: "ok",
-    days,
+    days: [...pastDays, ...current.report.days],
     fetchedAt: current.fetchedAt,
     stale: current.stale,
     backfill: { pending: missing, error: store.__historyBackfillError?.message ?? null },
   };
+}
+
+export async function loadTypeHistory(): Promise<HistoryResult> {
+  const history = await loadHistoryDays();
+  if (history.state !== "ok") return history;
+  return { ...history, days: history.days.map(dayTypePnl) };
 }

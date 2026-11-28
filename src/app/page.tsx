@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Tabs } from "@/components/Tabs";
 import { AllocationSection, PerformanceSection, TypeComparisonSection, YearToDateSection } from "./AnalyticsSections";
+import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
 
@@ -60,6 +61,15 @@ export default function Page() {
                   <TypeComparisonSection />
                 </Suspense>
               </div>
+            ),
+          },
+          {
+            id: "trades",
+            label: "Trades",
+            content: (
+              <Suspense fallback={loading("trades")}>
+                <TradesSection />
+              </Suspense>
             ),
           },
           {
