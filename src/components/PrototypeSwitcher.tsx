@@ -24,7 +24,8 @@ export function PrototypeSwitcher({ param, variants, title }: Props) {
       const next = variants[(index + step + variants.length) % variants.length];
       const params = new URLSearchParams(searchParams);
       params.set(param, next.key);
-      router.replace(`${pathname}?${params}`, { scroll: false });
+      // Keep the hash so the active tab stays selected.
+      router.replace(`${pathname}?${params}${window.location.hash}`, { scroll: false });
     },
     [index, variants, searchParams, param, pathname, router],
   );

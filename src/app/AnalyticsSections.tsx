@@ -1,8 +1,11 @@
 import { connection } from "next/server";
 import { LineChart } from "@/components/LineChart";
-import { BenchmarkPrototype } from "./_prototype-benchmark/BenchmarkPrototype";
 import { pnlClass } from "@/lib/format";
+import { cumulativeOnDates } from "@/lib/benchmark/benchmark";
+import { loadBenchmarks } from "@/lib/benchmark/load";
 import { loadYearToDate } from "@/lib/flex/load-flex";
+import { RiskPrototype } from "./_prototype-risk/RiskPrototype";
+import { drawdowns, riskStats, rollingVolatility } from "./_prototype-risk/risk";
 import { loadAllocation, loadPerformance, type Analytic } from "@/lib/portfolio/load-analytics";
 
 const pct = (v: number, digits = 1, signed = false) =>
@@ -33,14 +36,16 @@ function Unavailable({ what }: { what: string }) {
   );
 }
 
-export async function PerformanceSection({ bench }: { bench?: string | null }) {
+export async function PerformanceSection() {
   await connection();
   const data = await loadPerformance();
-  if (data === "offline") return null;
+  if (data === "offline") return <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">Needs the Gateway Session. See the banner above.</p>;
   if (data === null) return <Unavailable what="Performance" />;
   const perf = data.value;
   if (perf === null) return null;
 
+  const benchmarks = await loadBenchmarks();
+  const dates = perf.points.map((p) => p.date);
   const methodName = perf.method === "TWR" ? "time-weighted" : perf.method === "MWR" ? "money-weighted" : perf.method;
   return (
     <section>
@@ -51,21 +56,36 @@ export async function PerformanceSection({ bench }: { bench?: string | null }) {
         <span className={`text-3xl font-semibold ${pnlClass(perf.totalReturn)}`}>{pct(perf.totalReturn, 2, true)}</span>
         <span className="text-sm opacity-60">{methodName} return: deposits and withdrawals don&apos;t count as gains or losses</span>
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-8">
         <LineChart
-          title={`Cumulative return (${perf.method})`}
-          points={perf.points.map((p) => ({ date: p.date, value: p.cumulativeReturn }))}
+          title={`Cumulative return (${perf.method}) compared with the market`}
+          series={[
+            { name: "Your Account", points: perf.points.map((p) => ({ date: p.date, value: p.cumulativeReturn })) },
+            ...benchmarks.map((b) => ({ name: b.name, points: cumulativeOnDates(b.closes, dates) })),
+          ]}
           format={{ kind: "percent" }}
           zeroLine
         />
+        <p className="-mt-6 text-xs opacity-60">
+          {benchmarks.length > 0
+            ? "Indexes are accumulating EUR-listed ETFs (IWDA on Euronext Amsterdam, SXR8 on Xetra), so their price includes reinvested dividends."
+            : "Index prices are not available right now; showing your Account only."}
+        </p>
         <LineChart
           title="Account value (includes deposits)"
-          points={perf.points.map((p) => ({ date: p.date, value: p.accountValue }))}
+          series={[{ name: "Account value", points: perf.points.map((p) => ({ date: p.date, value: p.accountValue })) }]}
           format={{ kind: "money", currency: perf.baseCurrency }}
         />
       </div>
-      {/* PROTOTYPE: benchmark comparison, ?bench=A|B|C */}
-      {bench && <BenchmarkPrototype variant={bench} performance={perf} />}
+      {/* PROTOTYPE: risk view, ?risk=A|B|C */}
+      <RiskPrototype
+        series={[
+          { name: "Your Account", points: perf.points.map((p) => ({ date: p.date, value: p.cumulativeReturn })) },
+          ...benchmarks.slice(0, 1).map((b) => ({ name: b.name, points: cumulativeOnDates(b.closes, dates) })),
+        ]
+          .filter((s) => s.points.length > 30)
+          .map((s) => ({ name: s.name, stats: riskStats(s.points), drawdowns: drawdowns(s.points), rollingVol: rollingVolatility(s.points) }))}
+      />
       {perf.monthly.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-lg border border-current/10">
           <table className="w-full text-sm">

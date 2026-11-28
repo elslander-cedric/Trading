@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PROTOTYPE · How price alerts behave</title>
+<style>
+  :root { --bg:#fcfcfb; --fg:#0b0b0b; --muted:#52514e; --line:#e4e3df; --accent:#2a78d6; --soft:#eef4fc; --bad:#b42318; --good:#067647; --warn:#b54708; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111110; --fg:#f0efec; --muted:#c3c2b7; --line:#2e2e2c; --accent:#3987e5; --soft:#16253a; --bad:#f97066; --good:#47cd89; --warn:#fdb022; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .intro { color: var(--muted); max-width: 780px; }
+  .tag { display:inline-block; background:#c026d3; color:#fff; font-size:11px; font-weight:600; padding:2px 8px; border-radius:99px; letter-spacing:.04em; vertical-align: middle; }
+  .grid { display:grid; gap:24px; grid-template-columns: 1fr 1fr; margin-top: 24px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { border:1px solid var(--line); border-radius:10px; padding:16px; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align:left; font-weight:500; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; padding:6px 4px; border-bottom:1px solid var(--line); }
+  td { padding:6px 4px; border-bottom:1px solid var(--line); vertical-align: top; }
+  .changed { background: var(--soft); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; font-weight:600; border:1px solid currentColor; }
+  .s-armed { color: var(--accent); } .s-triggered { color: var(--good); } .s-waiting { color: var(--warn); }
+  .s-snoozed, .s-off { color: var(--muted); } .s-expired { color: var(--bad); }
+  button { font: inherit; font-size:14px; border:1px solid var(--line); background:transparent; color:var(--fg); padding:6px 12px; border-radius:8px; cursor:pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom: 10px; }
+  .controls label { display:flex; align-items:center; gap:6px; font-size:14px; }
+  input[type=number], select { font: inherit; font-size:14px; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:transparent; color:var(--fg); }
+  input[type=number] { width: 80px; }
+  .note { color: var(--muted); font-size: 13px; }
+  .refused { color: var(--bad); font-weight: 600; }
+  .tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+  .tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; padding:8px 12px; color:var(--muted); }
+  .tabs button.on { color:var(--fg); border-bottom-color:var(--accent); }
+  ol.steps { padding-left: 20px; } ol.steps li { margin: 6px 0; } ol.steps li.done { color: var(--muted); text-decoration: line-through; }
+  ul.feed { list-style:none; padding:0; margin:0; } ul.feed li { padding:6px 0; border-bottom:1px solid var(--line); font-size:14px; }
+  ul.feed li.new { background: var(--soft); }
+  .market { display:flex; gap:24px; flex-wrap:wrap; font-size:14px; margin-bottom: 8px; }
+  .market strong { font-size: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>How price alerts behave <span class="tag">PROTOTYPE</span></h1>
+  <p class="intro">
+    <strong>Question:</strong> when should an alert notify you, and what should happen afterwards? Things to judge: notifying only once,
+    re-arming after the price moves back (with a gap, so it doesn't fire on every wobble), the price jumping past the level overnight,
+    snoozing, an end date, and alerts on an option that expires. The market and instruments are made up, and nothing connects to a broker.
+  </p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Market</h2>
+      <div id="market"></div>
+      <h2 style="margin-top:16px">Alerts</h2>
+      <div id="alerts"></div>
+      <p class="note" id="lastchange"></p>
+    </section>
+    <section class="card">
+      <h2>Notifications you'd receive</h2>
+      <ul class="feed" id="feed"></ul>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Try it yourself</h2>
+      <div class="controls">
+        <label>Instrument <select id="inst"></select></label>
+        <button data-move="-5">Price −5%</button>
+        <button data-move="-1">−1%</button>
+        <button data-move="1">+1%</button>
+        <button data-move="5">+5%</button>
+      </div>
+      <div class="controls">
+        <button id="close">Market closes</button>
+        <label>Next day opens at <input type="number" id="openAt" step="1" /></label>
+        <button id="open">Open next day</button>
+      </div>
+      <div class="controls">
+        <label>New alert:
+          <select id="newKind"><option value="above">price rises above</option><option value="below">price falls below</option></select>
+        </label>
+        <input type="number" id="newLevel" step="1" />
+        <label><select id="newRepeat"><option value="once">notify once</option><option value="rearm">re-arm after moving back</option></select></label>
+        <label>gap <input type="number" id="newGap" step="0.5" min="0" value="2" />%</label>
+        <button id="add">Add alert</button>
+      </div>
+      <div class="controls"><button id="reset">Start over</button></div>
+    </section>
+    <section class="card">
+      <h2>Guided scenarios</h2>
+      <div class="tabs" id="tabs"></div>
+      <div id="scenario"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+/* =====================================================================
+ * Portable logic module: pure, no DOM. A reducer over market + alerts.
+ * ===================================================================== */
+const Alerts = (() => {
+  const n = (x) => Number(x).toLocaleString("nl-BE", { maximumFractionDigits: 2 });
+  const initialState = () => ({
+    day: 1,
+    open: true,
+    instruments: {
+      ASML: { price: 100, close: 100 },
+      "ASML Dec 110 call": { price: 4, close: 4, daysToExpiry: 10 },
+    },
+    alerts: [
+      { id: 1, instrument: "ASML", kind: "above", level: 105, repeat: "once", gapPct: 2, endsOnDay: null, state: "armed", snoozedUntil: null },
+    ],
+    nextId: 2,
+    feed: [],      // notifications, newest first
+    refused: null, // why the last action was refused, if it was
+  });
+
+  const met = (a, price) => (a.kind === "above" ? price >= a.level : a.kind === "below" ? price <= a.level : false);
+  /** Price has moved back far enough past the level to re-arm. */
+  const movedBack = (a, price) =>
+    a.kind === "above" ? price <= a.level * (1 - a.gapPct / 100) : price >= a.level * (1 + a.gapPct / 100);
+
+  const describe = (a) =>
+    a.kind === "expiry" ? `${a.instrument}: ${a.level} days or fewer to expiry`
+      : `${a.instrument} ${a.kind === "above" ? "rises above" : "falls below"} ${n(a.level)}`;
+
+  /** Re-evaluates every alert after something changed. `how` explains the price change for the message. */
+  function evaluate(s, how) {
+    const feed = [...s.feed];
+    const alerts = s.alerts.map((a0) => {
+      let a = { ...a0 };
+      const inst = s.instruments[a.instrument];
+
+      // Ends: a chosen end date, or the option itself expiring.
+      if (a.state !== "expired" && a.state !== "off") {
+        if (a.endsOnDay !== null && s.day > a.endsOnDay) a.state = "expired";
+        if (inst?.daysToExpiry !== undefined && inst.daysToExpiry < 0) a.state = "expired";
+        if (a.state === "expired") { feed.unshift({ day: s.day, text: `Alert ended: ${describe(a)}`, quiet: true }); return a; }
+      }
+
+      if (a.state === "snoozed" && s.day >= a.snoozedUntil) { a.state = "armed"; a.snoozedUntil = null; }
+
+      if (a.kind === "expiry") {
+        if (a.state === "armed" && inst.daysToExpiry <= a.level) {
+          a.state = "triggered";
+          feed.unshift({ day: s.day, text: `${a.instrument} expires in ${inst.daysToExpiry} days` });
+        }
+        return a;
+      }
+
+      if (a.state === "armed" && met(a, inst.price)) {
+        a.state = a.repeat === "rearm" ? "waiting" : "triggered";
+        const gapped = how?.instrument === a.instrument && how.kind === "open" && !met(a, how.from);
+        feed.unshift({
+          day: s.day,
+          text: gapped
+            ? `${describe(a)}: opened at ${n(inst.price)} after closing at ${n(how.from)}, so it jumped past ${n(a.level)} overnight`
+            : `${describe(a)}: now ${n(inst.price)}`,
+        });
+      } else if (a.state === "waiting" && movedBack(a, inst.price)) {
+        a.state = "armed";
+        feed.unshift({ day: s.day, text: `Re-armed: ${describe(a)} (price moved back to ${n(inst.price)})`, quiet: true });
+      }
+      return a;
+    });
+    return { ...s, alerts, feed };
+  }
+
+  function reduce(s0, action) {
+    const s = { ...s0, refused: null };
+    switch (action.type) {
+      case "reset": return initialState();
+      case "move": {
+        if (!s.open) return { ...s, refused: "The market is closed: prices can't move until the next day opens." };
+        const inst = s.instruments[action.instrument];
+        const price = Math.round(inst.price * (1 + action.pct / 100) * 100) / 100;
+        return evaluate({ ...s, instruments: { ...s.instruments, [action.instrument]: { ...inst, price } } }, { instrument: action.instrument, kind: "move", from: inst.price });
+      }
+      case "setPrice": {
+        if (!s.open) return { ...s, refused: "The market is closed: prices can't move until the next day opens." };
+        const inst = s.instruments[action.instrument];
+        return evaluate({ ...s, instruments: { ...s.instruments, [action.instrument]: { ...inst, price: action.price } } }, { instrument: action.instrument, kind: "move", from: inst.price });
+      }
+      case "close": {
+        if (!s.open) return { ...s, refused: "The market is already closed." };
+        const instruments = Object.fromEntries(Object.entries(s.instruments).map(([k, v]) => [k, { ...v, close: v.price }]));
+        return { ...s, open: false, instruments };
+      }
+      case "openNextDay": {
+        if (s.open) return { ...s, refused: "Close the market first: the next day can only open after today closes." };
+        const instruments = Object.fromEntries(Object.entries(s.instruments).map(([k, v]) => {
+          const price = action.prices?.[k] ?? v.close;
+          return [k, { ...v, price, ...(v.daysToExpiry !== undefined ? { daysToExpiry: v.daysToExpiry - 1 } : {}) }];
+        }));
+        const moved = Object.keys(action.prices ?? {})[0];
+        return evaluate({ ...s, day: s.day + 1, open: true, instruments }, moved ? { instrument: moved, kind: "open", from: s.instruments[moved].close } : null);
+      }
+      case "add": {
+        const a = { id: s.nextId, endsOnDay: null, snoozedUntil: null, state: "armed", gapPct: 2, repeat: "once", ...action.alert };
+        if (a.kind !== "expiry" && met(a, s.instruments[a.instrument].price)) {
+          return { ...s, refused: `That alert would fire straight away: ${a.instrument} is already ${n(s.instruments[a.instrument].price)}.` };
+        }
+        return evaluate({ ...s, alerts: [...s.alerts, a], nextId: s.nextId + 1 });
+      }
+      case "snooze": return { ...s, alerts: s.alerts.map((a) => a.id === action.id ? { ...a, state: "snoozed", snoozedUntil: s.day + action.days } : a) };
+      case "rearm": return evaluate({ ...s, alerts: s.alerts.map((a) => a.id === action.id ? { ...a, state: "armed" } : a) });
+      case "off": return { ...s, alerts: s.alerts.map((a) => a.id === action.id ? { ...a, state: "off" } : a) };
+      case "setLevel": return evaluate({ ...s, alerts: s.alerts.map((a) => a.id === action.id ? { ...a, level: action.level, state: a.state === "expired" ? "expired" : "armed" } : a) });
+      case "setEnd": return { ...s, alerts: s.alerts.map((a) => a.id === action.id ? { ...a, endsOnDay: action.day } : a) };
+      default: return s;
+    }
+  }
+
+  return { initialState, reduce, describe };
+})();
+
+/* =====================================================================
+ * Page shell: throwaway.
+ * ===================================================================== */
+const fmt = (x) => Number(x).toLocaleString("nl-BE", { maximumFractionDigits: 2 });
+let state = Alerts.initialState();
+let previous = null;
+let lastAction = "Started with ASML at 100 and one alert above 105.";
+let seenFeed = 0;
+
+const STATE_LABEL = { armed: "Watching", triggered: "Notified (done)", waiting: "Notified, waiting to re-arm", snoozed: "Snoozed", expired: "Ended", off: "Off" };
+const STATE_CLASS = { armed: "s-armed", triggered: "s-triggered", waiting: "s-waiting", snoozed: "s-snoozed", expired: "s-expired", off: "s-off" };
+
+function dispatch(action, label) {
+  previous = state;
+  seenFeed = state.feed.length;
+  state = Alerts.reduce(state, action);
+  lastAction = state.refused ? `Refused: ${state.refused}` : label;
+  render();
+}
+
+function render() {
+  const m = Object.entries(state.instruments).map(([k, v]) =>
+    `<div><span class="note">${k}</span><br><strong>${fmt(v.price)}</strong> <span class="note">close ${fmt(v.close)}${v.daysToExpiry !== undefined ? ` · ${v.daysToExpiry} days to expiry` : ""}</span></div>`).join("");
+  document.getElementById("market").innerHTML = `<div class="market"><div><span class="note">Day</span><br><strong>${state.day}</strong> <span class="note">${state.open ? "market open" : "market closed"}</span></div>${m}</div>`;
+
+  const rows = state.alerts.map((a) => {
+    const before = previous?.alerts.find((p) => p.id === a.id);
+    const changed = !before || before.state !== a.state || before.level !== a.level;
+    const actions = [
+      a.state !== "off" && a.state !== "expired" ? `<button data-a='{"type":"snooze","id":${a.id},"days":1}'>Snooze 1 day</button>` : "",
+      a.state === "triggered" || a.state === "off" ? `<button data-a='{"type":"rearm","id":${a.id}}'>Re-arm</button>` : "",
+      a.state !== "off" && a.state !== "expired" ? `<button data-a='{"type":"off","id":${a.id}}'>Turn off</button>` : "",
+    ].join(" ");
+    const rule = a.kind === "expiry" ? "" : `${a.repeat === "once" ? "once" : `re-arms after moving back ${a.gapPct}%`}${a.endsOnDay ? ` · ends after day ${a.endsOnDay}` : ""}${a.snoozedUntil ? ` · snoozed until day ${a.snoozedUntil}` : ""}`;
+    return `<tr class="${changed && previous ? "changed" : ""}"><td>${Alerts.describe(a)}<br><span class="note">${rule}</span></td><td><span class="pill ${STATE_CLASS[a.state]}">${STATE_LABEL[a.state]}</span></td><td>${actions}</td></tr>`;
+  }).join("");
+  document.getElementById("alerts").innerHTML = `<table><thead><tr><th>Alert</th><th>State</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  document.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => {
+    const a = JSON.parse(b.dataset.a);
+    dispatch(a, { snooze: "Snoozed an alert for 1 day.", rearm: "Re-armed an alert.", off: "Turned an alert off." }[a.type]);
+  }));
+  document.getElementById("lastchange").innerHTML = state.refused ? `<span class="refused">${lastAction}</span>` : `Last change: ${lastAction} Highlighted rows changed.`;
+
+  const feed = state.feed.map((f, i) => `<li class="${i < state.feed.length - seenFeed ? "new" : ""}"><span class="note">Day ${f.day} ·</span> ${f.quiet ? `<span class="note">${f.text}</span>` : `🔔 ${f.text}`}</li>`).join("");
+  document.getElementById("feed").innerHTML = feed || `<li class="note">Nothing yet.</li>`;
+
+  const inst = document.getElementById("inst");
+  if (!inst.options.length) inst.innerHTML = Object.keys(state.instruments).filter((k) => !k.includes("call")).map((k) => `<option>${k}</option>`).join("");
+  document.getElementById("openAt").value = state.instruments[inst.value].close;
+  document.getElementById("newLevel").value ||= 110;
+  renderScenario();
+}
+
+/* ---------- Free play ---------- */
+document.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", () => {
+  const pct = Number(b.dataset.move); const instrument = document.getElementById("inst").value;
+  dispatch({ type: "move", instrument, pct }, `${instrument} moved ${pct > 0 ? "+" : ""}${pct}%.`);
+}));
+document.getElementById("close").addEventListener("click", () => dispatch({ type: "close" }, "The market closed."));
+document.getElementById("open").addEventListener("click", () => {
+  const instrument = document.getElementById("inst").value; const price = Number(document.getElementById("openAt").value);
+  dispatch({ type: "openNextDay", prices: { [instrument]: price } }, `Next day: ${instrument} opened at ${price}.`);
+});
+document.getElementById("add").addEventListener("click", () => {
+  const alert = { instrument: document.getElementById("inst").value, kind: document.getElementById("newKind").value, level: Number(document.getElementById("newLevel").value),
+    repeat: document.getElementById("newRepeat").value, gapPct: Number(document.getElementById("newGap").value) };
+  dispatch({ type: "add", alert }, `Added: ${Alerts.describe(alert)}.`);
+});
+document.getElementById("reset").addEventListener("click", () => { previous = null; seenFeed = 0; state = Alerts.initialState(); lastAction = "Started over."; render(); });
+
+/* ---------- Guided scenarios ---------- */
+const S = (label, action) => [label, action];
+const SCENARIOS = [
+  { name: "Happy path", text: "ASML rises past 105. Watch: exactly one notification, and the alert is done.",
+    steps: [S("ASML to 103", { type: "setPrice", instrument: "ASML", price: 103 }), S("ASML to 106", { type: "setPrice", instrument: "ASML", price: 106 }), S("ASML to 108", { type: "setPrice", instrument: "ASML", price: 108 })] },
+  { name: "Wobbling, with a gap", text: "A re-arming alert with a 2% gap while ASML wobbles around 105. Watch: one notification; it only re-arms once the price drops below 102,90, and fires again on the next real rise.",
+    steps: [S("Make the alert re-arm (gap 2%)", { type: "replaceAlert", alert: { instrument: "ASML", kind: "above", level: 105, repeat: "rearm", gapPct: 2 } }), S("ASML to 105,5", { type: "setPrice", instrument: "ASML", price: 105.5 }), S("ASML to 104,5", { type: "setPrice", instrument: "ASML", price: 104.5 }), S("ASML to 105,2", { type: "setPrice", instrument: "ASML", price: 105.2 }), S("ASML to 102,5", { type: "setPrice", instrument: "ASML", price: 102.5 }), S("ASML to 105,8", { type: "setPrice", instrument: "ASML", price: 105.8 })] },
+  { name: "Wobbling, no gap", text: "Same wobble, but the alert re-arms with no gap. Watch: a notification on every wobble, which is why a gap matters.",
+    steps: [S("Make the alert re-arm (gap 0%)", { type: "replaceAlert", alert: { instrument: "ASML", kind: "above", level: 105, repeat: "rearm", gapPct: 0 } }), S("ASML to 105,5", { type: "setPrice", instrument: "ASML", price: 105.5 }), S("ASML to 104,5", { type: "setPrice", instrument: "ASML", price: 104.5 }), S("ASML to 105,2", { type: "setPrice", instrument: "ASML", price: 105.2 }), S("ASML to 104,8", { type: "setPrice", instrument: "ASML", price: 104.8 }), S("ASML to 105,1", { type: "setPrice", instrument: "ASML", price: 105.1 })] },
+  { name: "Overnight jump", text: "ASML closes at 101 and opens the next day at 110. It never traded at 105. Watch: the alert still fires at the open, and the message says it jumped past the level.",
+    steps: [S("ASML to 101", { type: "setPrice", instrument: "ASML", price: 101 }), S("Market closes", { type: "close" }), S("Next day opens at 110", { type: "openNextDay", prices: { ASML: 110 } })] },
+  { name: "Snooze", text: "The alert fires, you snooze it for a day, and the price is still above 105 tomorrow. Watch: should it notify again tomorrow? Here it does, as soon as the snooze ends.",
+    steps: [S("Make the alert re-arm (gap 2%)", { type: "replaceAlert", alert: { instrument: "ASML", kind: "above", level: 105, repeat: "rearm", gapPct: 2 } }), S("ASML to 106", { type: "setPrice", instrument: "ASML", price: 106 }), S("Snooze it for 1 day", { type: "snooze", id: 1, days: 1 }), S("Market closes", { type: "close" }), S("Next day opens at 106", { type: "openNextDay", prices: { ASML: 106 } })] },
+  { name: "End date", text: "The alert ends after day 1. ASML rises past 105 on day 2. Watch: the alert ended and stays quiet.",
+    steps: [S("Set the alert to end after day 1", { type: "setEnd", id: 1, day: 1 }), S("Market closes", { type: "close" }), S("Next day opens at 100", { type: "openNextDay", prices: { ASML: 100 } }), S("ASML +8%", { type: "move", instrument: "ASML", pct: 8 })] },
+  { name: "Option expiry", text: "An alert for 7 days or fewer to expiry on an option with 10 days left. Watch: it fires at 7 days, then ends when the option expires.",
+    steps: [S("Add the expiry alert", { type: "add", alert: { instrument: "ASML Dec 110 call", kind: "expiry", level: 7 } }), ...Array.from({ length: 3 }, (_, i) => [S("Market closes", { type: "close" }), S(`Next day (${9 - i} days left)`, { type: "openNextDay" })]).flat(), ...Array.from({ length: 8 }, (_, i) => [S("Market closes", { type: "close" }), S(`Next day (${6 - i < 0 ? "option expires" : `${6 - i} days left`})`, { type: "openNextDay" })]).flat()] },
+  { name: "Not allowed", text: "Things that should be refused: moving a price while the market is closed, and adding an alert that would fire straight away.",
+    steps: [S("Market closes", { type: "close" }), S("Try: ASML +5% while closed", { type: "move", instrument: "ASML", pct: 5 }), S("Next day opens at 100", { type: "openNextDay", prices: { ASML: 100 } }), S("Try: alert 'falls below 120' at 100", { type: "add", alert: { instrument: "ASML", kind: "below", level: 120 } })] },
+];
+let activeScenario = 0, stepIndex = 0;
+
+// Scenario helper: swap the starting alert for a variant (keeps id 1).
+const baseReduce = Alerts.reduce;
+Alerts.reduce = (s, a) => a.type === "replaceAlert"
+  ? { ...s, refused: null, alerts: [{ id: 1, endsOnDay: null, snoozedUntil: null, state: "armed", ...a.alert }] }
+  : baseReduce(s, a);
+
+function startScenario(i) {
+  activeScenario = i; stepIndex = 0; previous = null; seenFeed = 0;
+  state = Alerts.initialState(); lastAction = `Started scenario “${SCENARIOS[i].name}”.`;
+  render();
+}
+
+function renderScenario() {
+  document.getElementById("tabs").innerHTML = SCENARIOS.map((s, i) => `<button class="${i === activeScenario ? "on" : ""}" data-tab="${i}">${s.name}</button>`).join("");
+  document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => startScenario(Number(b.dataset.tab))));
+  const s = SCENARIOS[activeScenario];
+  const steps = s.steps.map(([label], i) => `<li class="${i < stepIndex ? "done" : ""}">${i === stepIndex ? `<button class="primary" id="nextStep">${label}</button>` : label}</li>`).join("");
+  document.getElementById("scenario").innerHTML = `<p>${s.text}</p><ol class="steps">${steps}</ol>
+    ${stepIndex >= s.steps.length ? `<p class="note">Scenario finished. Pick another tab, or keep playing.</p>` : ""}<button id="restart">Restart this scenario</button>`;
+  document.getElementById("nextStep")?.addEventListener("click", () => { const [label, action] = s.steps[stepIndex]; stepIndex++; dispatch(action, `${label}.`); });
+  document.getElementById("restart").addEventListener("click", () => startScenario(activeScenario));
+}
+
+startScenario(0);
+</script>
+</body>
+</html>
