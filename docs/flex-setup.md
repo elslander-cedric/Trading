@@ -45,26 +45,23 @@ Restart `npm run dev` so the app picks them up. The page then shows a **Realized
 - **Rate limit:** IBKR allows 1 request per second and 10 per minute per token. Flex data only changes once a day, so the app caches each report for 6 hours.
 - **New token:** generating a new token invalidates the old one. Update `.env.local` when you do.
 
-## 4. Second query: `trading-app-history`
+## 4. Extend the query for history
 
-The comparison by Instrument Type and the Trades tab need a longer history than year to date. They read a second Activity Flex Query. The app fetches it one calendar year at a time with a date range, so the query's own period does not matter. It reuses the same token.
+The comparison by Instrument Type and the Trades tab need more than year to date. They use the same `trading-app-ytd` query: the app fetches it one calendar year at a time with a date range (`fd`/`td`), and that range overrides the saved Year to Date period. The Income tab keeps working, because it ignores the sections it does not use.
 
-1. Under **Activity Flex Query**, click **+** and name it `trading-app-history`.
+1. In **Flex Queries**, edit `trading-app-ytd`.
 2. Under **Sections**, add these and select **all fields** in each:
    - **Prior Period Positions**: each instrument's price and MTM P&L per day.
-   - **Trades**: choose **Execution** level only.
-   - **Cash Transactions**: all types, so dividends, withholding tax, interest and fees are included.
    - **Option Exercises, Assignments and Expirations**.
    - **Change in NAV**: used to check that ETF + Stock + Option + Other adds up to the Account's change.
-3. Under **Delivery Configuration**, set **Format** to XML and **Period** to Last 365 Calendar Days. The app overrides the period.
-4. If **General Configuration** offers **Breakout by Day**, set it to **Yes**.
-5. Click **Continue → Create** and note the **Query ID**.
-6. Add it to `.env.local`:
+3. In **Cash Transactions**, tick **all types**, so interest and fees come in as well as dividends and withholding tax.
+4. Leave **Trades** at **Execution** level only, and leave the period on **Year to Date**.
+5. If **General Configuration** offers **Breakout by Day**, set it to **Yes**.
+6. Save. The Query ID stays the same, so `.env.local` needs no change.
 
-```
-IBKR_FLEX_HISTORY_QUERY_ID=paste-the-query-id-here
-```
+**History depth:** IBKR serves the four previous calendar years plus the current year to date. The app keeps each closed year in a gitignored local cache (`.cache/flex/<year>.json`), so it is fetched once. The current year comes from the usual 6-hourly fetch, so the history needs no extra request for it.
 
-**History depth:** IBKR serves the four previous calendar years plus the current year to date. The app keeps each closed year in a gitignored local cache (`.cache/flex/<year>.json`), so it is fetched once. Only the current year is re-fetched.
-
-**Still to confirm on the first real report:** whether Prior Period Positions comes per day, and the XML attribute name for realized P&L on Trades.
+**Still to confirm on the first real report:**
+- that a date range in the request overrides the saved period (if not, a second query with its own ID is the fallback);
+- that Prior Period Positions comes per day;
+- the XML attribute name for realized P&L on Trades.
