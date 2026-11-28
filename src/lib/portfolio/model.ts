@@ -11,6 +11,8 @@ import {
 /** Pure translation from gateway responses into the Portfolio the app shows. */
 
 export type OptionDetails = {
+  /** The Underlying's symbol, e.g. "AAPL" for "AAPL JAN2027 270 C". */
+  underlying: string;
   right: "call" | "put";
   strike: number;
   expiry: string; // ISO date
@@ -41,6 +43,7 @@ export type Position = {
   baseUnrealizedPnl: number;
   /** In the Position's own currency; null until IBKR reports it. */
   dailyPnl: number | null;
+  baseDailyPnl: number | null;
   option?: OptionDetails;
 };
 
@@ -117,6 +120,7 @@ function optionDetails(raw: RawPosition, snapshot: RawSnapshot | undefined, now:
   const multiplier = raw.multiplier ?? 100;
   const delta = snapshotValue(snapshot, SnapshotField.delta);
   return {
+    underlying: raw.contractDesc.trim().split(/\s+/)[0],
     right: raw.putOrCall === "P" ? "put" : "call",
     strike: Number(raw.strike),
     expiry: toIsoDate(raw.expiry!),
@@ -147,6 +151,7 @@ function toPosition(raw: RawPosition, snapshot: RawSnapshot | undefined, rates: 
   if (rate === undefined) {
     throw new Error(`No exchange rate for ${raw.currency} in the ledger; cannot value ${raw.contractDesc}.`);
   }
+  const dailyPnl = snapshotValue(snapshot, SnapshotField.dailyPnl);
   const kind = raw.assetClass === "STK" ? "stock-or-etf" : raw.assetClass === "OPT" ? "option" : "other";
   return {
     conid: raw.conid,
@@ -161,7 +166,8 @@ function toPosition(raw: RawPosition, snapshot: RawSnapshot | undefined, rates: 
     averagePrice: raw.avgPrice,
     unrealizedPnl: raw.unrealizedPnl,
     baseUnrealizedPnl: raw.unrealizedPnl * rate,
-    dailyPnl: snapshotValue(snapshot, SnapshotField.dailyPnl),
+    dailyPnl,
+    baseDailyPnl: dailyPnl === null ? null : dailyPnl * rate,
     ...(kind === "option" && raw.expiry ? { option: optionDetails(raw, snapshot, now) } : {}),
   };
 }

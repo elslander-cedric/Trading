@@ -1,19 +1,11 @@
 import { connection } from "next/server";
 import { LineChart } from "@/components/LineChart";
-import { pnlClass } from "@/lib/format";
+import { pct, pnlClass } from "@/lib/format";
 import { cumulativeOnDates } from "@/lib/benchmark/benchmark";
 import { loadBenchmarks } from "@/lib/benchmark/load";
 import { loadYearToDate } from "@/lib/flex/load-flex";
 import { deepestFall, drawdowns } from "@/lib/risk/drawdown";
 import { loadAllocation, loadPerformance, type Analytic } from "@/lib/portfolio/load-analytics";
-
-const pct = (v: number, digits = 1, signed = false) =>
-  new Intl.NumberFormat("nl-BE", {
-    style: "percent",
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-    signDisplay: signed ? "exceptZero" : "auto",
-  }).format(v);
 
 const monthLabel = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", month: "short", year: "2-digit" });

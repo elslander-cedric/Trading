@@ -28,3 +28,12 @@ export function pnlClass(value: number | null): string {
   if (value === null || value === 0) return "";
   return value > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
 }
+
+export function pct(value: number, digits = 1, signed = false): string {
+  return new Intl.NumberFormat("nl-BE", {
+    style: "percent",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: signed ? "exceptZero" : "auto",
+  }).format(value);
+}

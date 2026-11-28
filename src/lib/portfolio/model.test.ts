@@ -132,7 +132,14 @@ describe("buildPortfolio", () => {
   });
 
   it("leaves Daily P&L null when the snapshot has no value", () => {
-    expect(buildPortfolio(base).positions[0].dailyPnl).toBeNull();
+    const p = buildPortfolio(base).positions[0];
+    expect(p.dailyPnl).toBeNull();
+    expect(p.baseDailyPnl).toBeNull();
+  });
+
+  it("converts a Position's Daily P&L to the Base Currency", () => {
+    const p = buildPortfolio({ ...base, positions: [option()], snapshots: [{ conid: 3, "78": "100" }] });
+    expect(p.positions[0].baseDailyPnl).toBeCloseTo(91.44815);
   });
 
   it("marks prices that are only the prior close", () => {
@@ -149,6 +156,7 @@ describe("buildPortfolio", () => {
     const o = p.positions[0];
     expect(o.kind).toBe("option");
     expect(o.option).toEqual({
+      underlying: "AAPL",
       right: "call",
       strike: 270,
       expiry: "2027-01-08",

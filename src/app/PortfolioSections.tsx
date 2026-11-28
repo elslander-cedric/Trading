@@ -1,8 +1,11 @@
 import { connection } from "next/server";
+import { Fragment } from "react";
 import { gatewayLoginUrl } from "@/lib/ibkr/gateway";
-import { money, num, pnlClass, signedMoney } from "@/lib/format";
+import { instrumentTypes } from "@/lib/ibkr/instrument-types";
+import { money, num, pct, pnlClass, signedMoney } from "@/lib/format";
 import { loadPortfolio } from "@/lib/portfolio/load";
 import type { Portfolio, Position } from "@/lib/portfolio/model";
+import { splitByType, sumKnown, totals, type Split, type UnderlyingGroup } from "@/lib/portfolio/split";
 
 /** Account status above the tabs: who, when, and a banner when the gateway can't be used. */
 export async function StatusLine({ refreshSeconds }: { refreshSeconds: number }) {
@@ -46,34 +49,47 @@ export async function TotalsSection() {
   return <Totals portfolio={result.portfolio} />;
 }
 
-/** Positions tab: every holding, cash and open orders. */
+/** Positions tab: the split view by Instrument Type, then cash and open orders. */
 export async function PositionsSection() {
   await connection();
   const result = await loadPortfolio();
   if (result.state !== "ok") return <NeedsGateway />;
 
   const p = result.portfolio;
-  const stocks = p.positions.filter((x) => x.kind !== "option");
-  const options = p.positions.filter((x) => x.kind === "option");
+  const shares = p.positions.filter((x) => x.kind === "stock-or-etf");
+  const split = splitByType(p, await instrumentTypes(shares.map((x) => x.conid)));
+  const base = p.baseCurrency;
 
   return (
     <div className="space-y-8">
-      <Section title="Stocks and ETFs" count={stocks.length}>
-        {stocks.length === 0 ? <Empty>No Stock or ETF Positions.</Empty> : <StockTable rows={stocks} base={p.baseCurrency} />}
+      <TypeCards split={split} base={base} />
+
+      <Section title="ETFs" count={split.etfs.length}>
+        {split.etfs.length === 0 ? <Empty>No ETF Positions.</Empty> : <StockTable rows={split.etfs} base={base} label="ETFs" />}
       </Section>
 
-      <Section title="Options" count={options.length}>
-        {options.length === 0 ? <Empty>No Option Positions.</Empty> : <OptionTable rows={options} base={p.baseCurrency} />}
+      <Section title="Stocks" count={split.stocks.length}>
+        {split.stocks.length === 0 ? <Empty>No Stock Positions.</Empty> : <StockTable rows={split.stocks} base={base} label="Stocks" />}
       </Section>
+
+      <Section title="Options" count={split.summaries[2].count}>
+        {split.options.length === 0 ? <Empty>No Option Positions.</Empty> : <OptionTable groups={split.options} base={base} />}
+      </Section>
+
+      {split.other.length > 0 && (
+        <Section title="Other instruments" count={split.other.length}>
+          <StockTable rows={split.other} base={base} label="Other" />
+        </Section>
+      )}
 
       <div className="grid gap-8 md:grid-cols-2">
         <Section title="Cash" count={p.cash.length}>
-          <Table head={["Currency", "Balance", `In ${p.baseCurrency}`]}>
+          <Table head={["Currency", "Balance", `In ${base}`]}>
             {p.cash.map((c) => (
               <tr key={c.currency}>
                 <Td>{c.currency}</Td>
                 <Td num>{money(c.balance, c.currency)}</Td>
-                <Td num>{money(c.baseValue, p.baseCurrency)}</Td>
+                <Td num>{money(c.baseValue, base)}</Td>
               </tr>
             ))}
           </Table>
@@ -101,6 +117,40 @@ export async function PositionsSection() {
             </Table>
           )}
         </Section>
+      </div>
+    </div>
+  );
+}
+
+const TYPE_LABEL = { ETF: "ETFs", Stock: "Stocks", Option: "Options" } as const;
+
+function TypeCards({ split, base }: { split: Split; base: string }) {
+  const daily = (v: number | null) => (v === null ? "—" : signedMoney(v, base));
+  return (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      {split.summaries.map((t) => (
+        <div key={t.type} className="rounded-lg border border-current/10 p-4">
+          <div className="flex items-baseline justify-between text-xs uppercase tracking-wide opacity-60">
+            <span>
+              {TYPE_LABEL[t.type]} · {t.count}
+            </span>
+            <span>{pct(t.share)}</span>
+          </div>
+          <div className="mt-1 text-xl font-semibold">{money(t.value, base)}</div>
+          <dl className="mt-2 grid grid-cols-2 gap-x-2 text-xs">
+            <dt className="opacity-60">Daily</dt>
+            <dd className={`text-right ${pnlClass(t.dailyPnl)}`}>{daily(t.dailyPnl)}</dd>
+            <dt className="opacity-60">Unrealized</dt>
+            <dd className={`text-right ${pnlClass(t.unrealizedPnl)}`}>{signedMoney(t.unrealizedPnl, base)}</dd>
+          </dl>
+        </div>
+      ))}
+      <div className="rounded-lg border border-current/10 p-4">
+        <div className="flex items-baseline justify-between text-xs uppercase tracking-wide opacity-60">
+          <span>Cash</span>
+          <span>{pct(split.cash.share)}</span>
+        </div>
+        <div className="mt-1 text-xl font-semibold">{money(split.cash.value, base)}</div>
       </div>
     </div>
   );
@@ -134,9 +184,10 @@ function Totals({ portfolio: p }: { portfolio: Portfolio }) {
   );
 }
 
-function StockTable({ rows, base }: { rows: Position[]; base: string }) {
+function StockTable({ rows, base, label }: { rows: Position[]; base: string; label: string }) {
+  const t = totals(rows);
   return (
-    <Table head={["Instrument", "Qty", "Price", "Avg price", "Value", `Value ${base}`, "Daily P&L", `Unrealized ${base}`]}>
+    <Table head={["Instrument", "Qty", "Price", "Avg price", "Value", `Value ${base}`, `Daily ${base}`, `Unrealized ${base}`]}>
       {rows.map((r) => (
         <tr key={r.conid}>
           <Td>
@@ -147,36 +198,76 @@ function StockTable({ rows, base }: { rows: Position[]; base: string }) {
           <Td num>{num(r.averagePrice)}</Td>
           <Td num>{money(r.marketValue, r.currency)}</Td>
           <Td num>{money(r.baseMarketValue, base)}</Td>
-          <Td num className={pnlClass(r.dailyPnl)}>{r.dailyPnl === null ? "—" : signedMoney(r.dailyPnl, r.currency)}</Td>
+          <DailyCell value={r.baseDailyPnl} base={base} />
           <Td num className={pnlClass(r.baseUnrealizedPnl)}>{signedMoney(r.baseUnrealizedPnl, base)}</Td>
         </tr>
+      ))}
+      <tr className="font-semibold">
+        <Td>Total {label}</Td>
+        <Td num>{""}</Td>
+        <Td num>{""}</Td>
+        <Td num>{""}</Td>
+        <Td num>{""}</Td>
+        <Td num>{money(t.value, base)}</Td>
+        <DailyCell value={t.dailyPnl} base={base} />
+        <Td num className={pnlClass(t.unrealizedPnl)}>{signedMoney(t.unrealizedPnl, base)}</Td>
+      </tr>
+    </Table>
+  );
+}
+
+function OptionTable({ groups, base }: { groups: UnderlyingGroup[]; base: string }) {
+  const g = (v: number | null | undefined, d = 3) => (v === null || v === undefined ? "—" : num(v, d));
+  const head = ["Contract", "Qty", "Expiry", "Days", "Price", `Value ${base}`, "Delta", "Pos. delta", "Theta", "IV", `Daily ${base}`, `Unrealized ${base}`];
+  return (
+    <Table head={head}>
+      {groups.map((group) => (
+        <Fragment key={group.underlying}>
+          <tr className="bg-current/5 font-semibold">
+            <Td>
+              {group.underlying} <span className="text-xs font-normal opacity-50">{group.legs.length === 1 ? "1 Leg" : `${group.legs.length} Legs`}</span>
+            </Td>
+            <Td num>{""}</Td>
+            <Td>{""}</Td>
+            <Td num>{""}</Td>
+            <Td num>{""}</Td>
+            <Td num>{money(group.value, base)}</Td>
+            <Td num>{""}</Td>
+            <Td num>{g(sumKnown(group.legs.map((l) => l.option?.positionDelta ?? null)), 1)}</Td>
+            <Td num>{""}</Td>
+            <Td num>{""}</Td>
+            <DailyCell value={group.dailyPnl} base={base} />
+            <Td num className={pnlClass(group.unrealizedPnl)}>{signedMoney(group.unrealizedPnl, base)}</Td>
+          </tr>
+          {group.legs.map((r) => (
+            <tr key={r.conid}>
+              <Td className="pl-6">{r.symbol}</Td>
+              <Td num>{num(r.quantity, 0)}</Td>
+              <Td>{r.option?.expiry}</Td>
+              <Td num className={r.option && r.option.daysToExpiry <= 7 ? "font-semibold text-amber-600" : ""}>
+                {r.option?.daysToExpiry}
+              </Td>
+              <Td num>{num(r.marketPrice)}</Td>
+              <Td num>{money(r.baseMarketValue, base)}</Td>
+              <Td num>{g(r.option?.delta)}</Td>
+              <Td num>{g(r.option?.positionDelta, 1)}</Td>
+              <Td num>{g(r.option?.theta)}</Td>
+              <Td num>{r.option?.impliedVolatility == null ? "—" : `${num(r.option.impliedVolatility, 1)}%`}</Td>
+              <DailyCell value={r.baseDailyPnl} base={base} />
+              <Td num className={pnlClass(r.baseUnrealizedPnl)}>{signedMoney(r.baseUnrealizedPnl, base)}</Td>
+            </tr>
+          ))}
+        </Fragment>
       ))}
     </Table>
   );
 }
 
-function OptionTable({ rows, base }: { rows: Position[]; base: string }) {
-  const g = (v: number | null | undefined, d = 3) => (v === null || v === undefined ? "—" : num(v, d));
+function DailyCell({ value, base }: { value: number | null; base: string }) {
   return (
-    <Table head={["Contract", "Qty", "Expiry", "Days", "Price", `Value ${base}`, "Delta", "Pos. delta", "Theta", "IV", `Unrealized ${base}`]}>
-      {rows.map((r) => (
-        <tr key={r.conid}>
-          <Td>{r.symbol}</Td>
-          <Td num>{num(r.quantity, 0)}</Td>
-          <Td>{r.option?.expiry}</Td>
-          <Td num className={r.option && r.option.daysToExpiry <= 7 ? "font-semibold text-amber-600" : ""}>
-            {r.option?.daysToExpiry}
-          </Td>
-          <Td num>{num(r.marketPrice)}</Td>
-          <Td num>{money(r.baseMarketValue, base)}</Td>
-          <Td num>{g(r.option?.delta)}</Td>
-          <Td num>{g(r.option?.positionDelta, 1)}</Td>
-          <Td num>{g(r.option?.theta)}</Td>
-          <Td num>{r.option?.impliedVolatility == null ? "—" : `${num(r.option.impliedVolatility, 1)}%`}</Td>
-          <Td num className={pnlClass(r.baseUnrealizedPnl)}>{signedMoney(r.baseUnrealizedPnl, base)}</Td>
-        </tr>
-      ))}
-    </Table>
+    <Td num className={pnlClass(value)}>
+      {value === null ? "—" : signedMoney(value, base)}
+    </Td>
   );
 }
 
