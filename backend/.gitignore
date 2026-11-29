@@ -1,0 +1,4 @@
+.gradle/
+build/
+# Machine-specific: where IBKR's TWS API is installed. See local.properties.example.
+local.properties

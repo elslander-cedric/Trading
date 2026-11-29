@@ -31,6 +31,18 @@ Optional: for realized P&L and dividends this year, set up an IBKR Flex Query an
 
 The app listens only on 127.0.0.1. Only its server talks to the gateway; the browser never does. To use a different gateway address, set `IBKR_GATEWAY_URL`. It must point at this machine.
 
+## Backend (moving to IB Gateway)
+
+The app is moving from the Client Portal gateway to IB Gateway and the TWS API (ADR 0005). A Java service in `backend/` holds the connection to IB Gateway, using IBKR's official Java client, and offers it to the app over a WebSocket on `127.0.0.1:4100`. `scripts/start.sh` builds and starts it. It needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example` and [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md)). The line under the Account status shows whether the backend and IB Gateway are connected.
+
+To run it by hand:
+
+```bash
+cd backend && ./gradlew installDist && build/install/trading-backend/bin/trading-backend
+```
+
+Backend tests: `cd backend && ./gradlew test`.
+
 ## Data
 
 Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.

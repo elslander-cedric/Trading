@@ -1,0 +1,116 @@
+import "server-only";
+import type { BackendStatus, IbStatus } from "./status";
+
+/**
+ * The Next.js server's connection to the Java backend (ADR 0005): one WebSocket on this
+ * Mac, shared by every request, reconnecting by itself. The browser never talks to the
+ * backend. Messages follow the backend's protocol: requests with an id get one reply;
+ * events (such as "status") are pushed without one.
+ */
+
+const BACKEND_URL = process.env.BACKEND_URL ?? "ws://127.0.0.1:4100/ws";
+const host = new URL(BACKEND_URL).hostname;
+if (!["127.0.0.1", "localhost", "[::1]"].includes(host)) {
+  throw new Error(`BACKEND_URL must point at this machine (got host "${host}").`);
+}
+
+const CONNECT_TIMEOUT_MS = 2_000;
+const REQUEST_TIMEOUT_MS = 15_000;
+
+export class BackendDownError extends Error {}
+export class BackendRequestError extends Error {}
+
+type Pending = { resolve: (data: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
+
+class BackendClient {
+  private socket: WebSocket | null = null;
+  private opening: Promise<WebSocket> | null = null;
+  private nextId = 1;
+  private pending = new Map<string, Pending>();
+  /** The latest status the backend pushed, kept so a page doesn't have to ask. */
+  status: IbStatus | null = null;
+
+  private open(): Promise<WebSocket> {
+    if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve(this.socket);
+    if (this.opening) return this.opening;
+    this.opening = new Promise<WebSocket>((resolve, reject) => {
+      const ws = new WebSocket(BACKEND_URL);
+      const timer = setTimeout(() => {
+        ws.close();
+        reject(new BackendDownError(`no answer on ${BACKEND_URL}`));
+      }, CONNECT_TIMEOUT_MS);
+      ws.onopen = () => {
+        clearTimeout(timer);
+        this.socket = ws;
+        resolve(ws);
+      };
+      ws.onerror = () => {
+        clearTimeout(timer);
+        reject(new BackendDownError(`can't connect to ${BACKEND_URL}`));
+      };
+      ws.onclose = () => {
+        if (this.socket === ws) this.socket = null;
+        this.status = null;
+        for (const [id, p] of this.pending) {
+          clearTimeout(p.timer);
+          p.reject(new BackendDownError("the backend closed the connection"));
+          this.pending.delete(id);
+        }
+      };
+      ws.onmessage = (event) => this.receive(String(event.data));
+    }).finally(() => {
+      this.opening = null;
+    });
+    return this.opening;
+  }
+
+  private receive(text: string) {
+    let message: { id?: string | null; ok?: boolean; data?: unknown; error?: string; event?: string };
+    try {
+      message = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (message.event === "status") {
+      this.status = message.data as IbStatus;
+      return;
+    }
+    if (typeof message.id !== "string") return;
+    const p = this.pending.get(message.id);
+    if (!p) return;
+    this.pending.delete(message.id);
+    clearTimeout(p.timer);
+    if (message.ok) p.resolve(message.data);
+    else p.reject(new BackendRequestError(message.error ?? "The backend reported an error."));
+  }
+
+  async request<T>(type: string, params?: Record<string, unknown>, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
+    const ws = await this.open();
+    const id = String(this.nextId++);
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new BackendRequestError(`The backend did not answer "${type}" in time.`));
+      }, timeoutMs);
+      this.pending.set(id, { resolve: (d) => resolve(d as T), reject, timer });
+      ws.send(JSON.stringify({ id, type, params: params ?? {} }));
+    });
+  }
+}
+
+// One client per server process, kept across hot reloads in development.
+const client = ((globalThis as { __backend?: BackendClient }).__backend ??= new BackendClient());
+
+export function backendRequest<T>(type: string, params?: Record<string, unknown>): Promise<T> {
+  return client.request<T>(type, params);
+}
+
+/** The backend's and IB Gateway's state, for the status line. Never throws. */
+export async function backendStatus(): Promise<BackendStatus> {
+  try {
+    return { backend: "up", ib: await client.request<IbStatus>("status") };
+  } catch (error) {
+    if (error instanceof BackendDownError) return { backend: "down", reason: error.message };
+    return { backend: "down", reason: error instanceof Error ? error.message : String(error) };
+  }
+}

@@ -1,5 +1,7 @@
 #!/bin/bash
-# Start the IBKR Client Portal Gateway and the app, then open the gateway login page.
+# Start the IBKR Client Portal Gateway, the Java backend and the app, then open the
+# gateway login page. (The backend talks to IB Gateway, which you start yourself until
+# the move in ADR 0005 is finished.)
 # A running app is reused, and so is a running gateway that is logged in. A running
 # gateway that is logged out is restarted first (see "Stale gateway" below).
 # Ctrl-C stops what this script started.
@@ -9,6 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GATEWAY_PORT=5055
 APP_PORT=3000
+BACKEND_PORT=4100
 LOGIN_URL="https://localhost:${GATEWAY_PORT}"
 APP_URL="http://localhost:${APP_PORT}"
 LOG_DIR="$ROOT/gateway/logs"
@@ -81,7 +84,20 @@ else
   start_gateway
 fi
 
-# 2. App
+# 2. Backend (ADR 0005): builds itself when needed, then listens on 127.0.0.1:4100
+if listening "$BACKEND_PORT"; then
+  echo "Backend already running on port $BACKEND_PORT."
+else
+  [ -f "$ROOT/backend/local.properties" ] || { echo "Missing backend/local.properties. See backend/local.properties.example." >&2; exit 1; }
+  echo "Building backend..."
+  (cd "$ROOT/backend" && ./gradlew -q installDist)
+  echo "Starting backend (log: backend/build/backend.out)..."
+  (cd "$ROOT/backend" && exec build/install/trading-backend/bin/trading-backend) >"$ROOT/backend/build/backend.out" 2>&1 &
+  pids+=($!)
+  wait_for_port "$BACKEND_PORT" "Backend"
+fi
+
+# 3. App
 if listening "$APP_PORT"; then
   echo "App already running on port $APP_PORT."
 else
@@ -91,7 +107,7 @@ else
   wait_for_port "$APP_PORT" "App"
 fi
 
-# 3. Login page, then the app once the gateway session is authenticated
+# 4. Login page, then the app once the gateway session is authenticated
 if logged_in; then
   echo "Already logged in."
 else

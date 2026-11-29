@@ -6,6 +6,7 @@ import { IdeasSection } from "./IdeasSection";
 import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
+import { BackendStatusLine } from "./BackendStatus";
 
 const REFRESH_SECONDS = 15;
 
@@ -23,6 +24,9 @@ export default function Page() {
       <div className="mb-6">
         <Suspense fallback={loading("the Account")}>
           <StatusLine refreshSeconds={REFRESH_SECONDS} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <BackendStatusLine />
         </Suspense>
       </div>
       <Tabs

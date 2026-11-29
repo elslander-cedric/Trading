@@ -1,0 +1,2 @@
+# Copy to local.properties (not committed) and point it at your TWS API install.
+twsApiDir=/Users/you/Applications/TWS API 1050.02
