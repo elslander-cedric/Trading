@@ -25,10 +25,23 @@ export type IdeaInstrument = {
   type: IdeaInstrumentType;
 };
 
-/** The Evidence one Research Checklist run gathered, frozen at `gatheredAt`. Filled from slice 2 on. */
+/** Research Checklist steps, in display order. Fundamentals, analyst views and news come later. */
+export type EvidenceStep = "results" | "market" | "technicals";
+
+/** One fact, with where it came from and how current it is. */
+export type EvidenceItem = { step: EvidenceStep; label: string; value: string; source: string; asOf: string };
+
+/** The Evidence one Research Checklist run gathered, frozen at `gatheredAt`. */
 export type EvidenceVersion = {
   gatheredAt: string;
-  items: { step: string; label: string; value: string; source: string; asOf: string }[];
+  items: EvidenceItem[];
+  /** The numbers other parts of the app reuse, such as the Stop Level's distance in ATRs. */
+  facts: {
+    last: number | null;
+    atr: number | null;
+    /** YYYY-MM-DD of the next earnings release, if known. */
+    nextEarnings: string | null;
+  };
 };
 
 export type TradeIdea = {
@@ -133,6 +146,15 @@ export function editIdea(idea: TradeIdea, draft: IdeaDraft, context: IdeaContext
   if (edited.state === "ready" && readinessProblems(edited, context).length > 0) return withState(edited, "draft", now);
   return edited;
 }
+
+/** Freezes a new Evidence version onto an open idea. Earlier versions are kept. */
+export function addEvidence(idea: TradeIdea, version: EvidenceVersion, now: Date): TradeIdea {
+  if (idea.state !== "draft" && idea.state !== "ready") throw new IdeaRuleError(`A ${idea.state} Trade Idea's Evidence can't be refreshed.`);
+  return { ...idea, evidence: [...idea.evidence, version], updatedAt: now.toISOString() };
+}
+
+/** The most recent Evidence version, if any. */
+export const latestEvidence = (idea: TradeIdea): EvidenceVersion | null => idea.evidence[idea.evidence.length - 1] ?? null;
 
 export type IdeaTransition = "ready" | "draft" | "dropped" | "reopen";
 

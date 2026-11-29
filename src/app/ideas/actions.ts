@@ -4,7 +4,14 @@ import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { GatewaySessionError, GatewayUnreachableError, gatewayGet } from "@/lib/ibkr/gateway";
 import { toInstruments, type RawSecdefEntry } from "@/lib/ideas/instruments";
+import { SCAN_MARKETS } from "@/lib/ideas/checklist";
+import { dailyBars, gatherChecklist, QUOTE_FIELDS, toQuote, type Checklist } from "@/lib/ideas/gather";
+import { chartSeries, type Quote } from "@/lib/ideas/checklist";
+import { snapshots } from "@/lib/ibkr/snapshot";
+import { runScan } from "@/lib/ideas/scanner";
+import { isMarket, isPreset, scanRequest, SCREENER_PRESETS } from "@/lib/ideas/screener";
 import {
+  addEvidence,
   editIdea,
   IdeaRuleError,
   newIdea,
@@ -67,10 +74,86 @@ export async function saveIdeaAction(
       const context = await contextFor(instrument.conid);
       idea = newIdea({ ...parsed, instrument }, randomUUID(), now);
       if (markReady) idea = transition(idea, "ready", context, now);
+      // Freeze the Evidence as it is now. Without the gateway the idea is saved without it.
+      try {
+        idea = addEvidence(idea, (await gatherChecklist(instrument)).evidence, now);
+      } catch (error) {
+        console.warn("Evidence not gathered:", error instanceof Error ? error.message : error);
+      }
     }
     await saveIdea(idea);
     refresh();
     return { ok: true, idea };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Gathers the checklist again and freezes it as a new Evidence version, keeping the old ones. */
+export async function refreshEvidenceAction(id: unknown): Promise<SaveResult> {
+  if (typeof id !== "string") return { ok: false, message: "Not a valid Trade Idea." };
+  try {
+    const existing = await getIdea(id);
+    if (!existing) return { ok: false, message: "That Trade Idea no longer exists." };
+    const idea = addEvidence(existing, (await gatherChecklist(existing.instrument)).evidence, new Date());
+    await saveIdea(idea);
+    refresh();
+    return { ok: true, idea };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export type ChecklistResult = { ok: true; checklist: Checklist } | { ok: false; message: string };
+
+/** A live checklist for an Instrument, not saved: the preview while a new idea is being written. */
+export async function checklistAction(conid: unknown): Promise<ChecklistResult> {
+  try {
+    const instrument = await lookUpInstrument(Number(conid));
+    if (!instrument) return { ok: false, message: "Trade Ideas can only be about a Stock or an ETF." };
+    return { ok: true, checklist: await gatherChecklist(instrument) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export type PriceResult = { ok: true; quote: Quote | null; chart: Checklist["chart"] } | { ok: false; message: string };
+
+/** The current price and the chart, shown next to an idea's frozen Evidence. */
+export async function priceAction(conid: unknown): Promise<PriceResult> {
+  const id = Number(conid);
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "Not a valid Instrument." };
+  try {
+    await gatewayGet("/iserver/accounts");
+    const [row] = await snapshots([id], QUOTE_FIELDS);
+    return { ok: true, quote: toQuote(row), chart: chartSeries(await dailyBars(id)) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export type ScreenerRow = { instrument: IdeaInstrument; last: number | null; changePct: number | null };
+export type ScreenerResult = { ok: true; rows: ScreenerRow[]; availability: string | null } | { ok: false; message: string };
+
+/** Runs a screener preset on one market. Results are Stocks and ETFs only, in the scanner's order. */
+export async function screenerAction(preset: unknown, market: unknown, minPrice: unknown, minAvgVolume: unknown): Promise<ScreenerResult> {
+  if (!isPreset(preset) || !isMarket(market)) return { ok: false, message: "Choose a preset and a market." };
+  try {
+    await gatewayGet("/iserver/accounts");
+    const request = scanRequest(SCREENER_PRESETS[preset].scanType, SCAN_MARKETS[market], {
+      minPrice: price(minPrice),
+      minAvgVolume: price(minAvgVolume),
+    });
+    const conids = (await runScan(request)).slice(0, 25);
+    if (conids.length === 0) return { ok: true, rows: [], availability: null };
+    const raw = await gatewayGet<{ secdef?: RawSecdefEntry[] }>(`/trsrv/secdef?conids=${conids.join(",")}`);
+    const instruments = toInstruments(conids, raw.secdef ?? []);
+    const quotes = new Map((await snapshots(instruments.map((i) => i.conid), QUOTE_FIELDS, ["31"])).map((r) => [Number(r.conid), toQuote(r)]));
+    const rows = instruments.map((instrument) => {
+      const q = quotes.get(instrument.conid);
+      return { instrument, last: q?.last ?? null, changePct: q?.changePct ?? null };
+    });
+    return { ok: true, rows, availability: quotes.values().next().value?.availability ?? null };
   } catch (error) {
     return failure(error);
   }
@@ -135,7 +218,7 @@ function gatewayFailure(error: unknown): SearchResult {
   return { state: "error", message: error instanceof Error ? error.message : String(error) };
 }
 
-function failure(error: unknown): SaveResult {
+function failure(error: unknown): { ok: false; message: string } {
   if (error instanceof IdeaRuleError) return { ok: false, message: error.message };
   if (error instanceof GatewaySessionError) return { ok: false, message: "The Gateway Session is not logged in." };
   if (error instanceof GatewayUnreachableError) return { ok: false, message: "The IBKR gateway is not running." };

@@ -1,10 +1,24 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { saveIdeaAction, searchAction, transitionAction, type IdeaFields, type SearchResult } from "@/app/ideas/actions";
+import {
+  checklistAction,
+  priceAction,
+  refreshEvidenceAction,
+  saveIdeaAction,
+  searchAction,
+  transitionAction,
+  type ChecklistResult,
+  type IdeaFields,
+  type PriceResult,
+  type SearchResult,
+} from "@/app/ideas/actions";
+import { ChecklistView } from "@/components/ChecklistView";
+import { ScreenerPanel } from "@/components/ScreenerPanel";
 import { money, num, pct } from "@/lib/format";
 import {
   effectiveState,
+  latestEvidence,
   ideaValue,
   plannedRisk,
   quantityForAmount,
@@ -143,6 +157,9 @@ function Start({ account, onPick }: { account: AccountFacts | null; onPick: (i: 
           )}
         </div>
       </div>
+      <div className="mt-6 border-t border-current/10 pt-4">
+        <ScreenerPanel onPick={onPick} />
+      </div>
     </section>
   );
 }
@@ -234,6 +251,25 @@ function IdeaForm({
   const value = toBase === null ? null : ideaValue(fields, toBase);
   const risked = toBase === null ? null : plannedRisk(fields, toBase);
   const entry = fields.entryLimit;
+
+  // The checklist: a live preview for a new idea, the frozen Evidence plus today's price for a saved one.
+  const [preview, setPreview] = useState<ChecklistResult | null>(null);
+  const [now, setNow] = useState<PriceResult | null>(null);
+  const conid = instrument.conid;
+  const isNew = idea === null;
+  useEffect(() => {
+    let live = true;
+    if (isNew) checklistAction(conid).then((r) => live && setPreview(r));
+    else priceAction(conid).then((r) => live && setNow(r));
+    return () => {
+      live = false;
+    };
+  }, [conid, isNew]);
+  const frozen = idea ? latestEvidence(idea) : null;
+  const evidence = frozen ?? (preview?.ok ? preview.checklist.evidence : null);
+  const chart = preview?.ok ? preview.checklist.chart : now?.ok ? now.chart : null;
+  const atrNow = evidence?.facts.atr ?? null;
+  const priceNow = now?.ok ? now.quote?.last ?? null : null;
 
   const run = (fn: () => Promise<{ ok: true; idea: TradeIdea } | { ok: false; message: string }>) =>
     startTransition(async () => {
@@ -354,7 +390,10 @@ function IdeaForm({
                 <dt className="opacity-60">Planned Risk</dt>
                 <dd className="text-right">{risked === null ? "—" : money(risked, base)}</dd>
                 <dt className="opacity-60">Stop distance</dt>
-                <dd className="text-right">{entry && fields.stopLevel ? pct((entry - fields.stopLevel) / entry) : "—"}</dd>
+                <dd className="text-right">
+                  {entry && fields.stopLevel ? pct((entry - fields.stopLevel) / entry) : "—"}
+                  {entry && fields.stopLevel && atrNow ? <span className="opacity-60"> · {num((entry - fields.stopLevel) / atrNow, 1)} ATR</span> : null}
+                </dd>
                 <dt className="opacity-60">Target distance</dt>
                 <dd className="text-right">{entry && fields.targetLevel ? pct((fields.targetLevel - entry) / entry) : "—"}</dd>
               </>
@@ -404,6 +443,32 @@ function IdeaForm({
           </button>
         )}
       </div>
+      <div className="mt-6 border-t border-current/10 pt-4">
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
+          <h3 className="text-base font-semibold">Research Checklist</h3>
+          {idea && <span className="text-xs opacity-60">{idea.evidence.length === 1 ? "1 version" : `${idea.evidence.length} versions`}</span>}
+          {frozen && priceNow !== null && frozen.facts.last !== null && (
+            <span className="text-xs opacity-60">
+              Price now {num(priceNow)} {instrument.currency} ({pct(priceNow / frozen.facts.last - 1, 1, true)} since the Evidence)
+            </span>
+          )}
+          {idea && !locked && (
+            <button className={`${button} ml-auto`} disabled={pending} onClick={() => run(() => refreshEvidenceAction(idea.id))}>
+              {pending ? "Working…" : "Refresh Evidence"}
+            </button>
+          )}
+        </div>
+        {evidence ? (
+          <ChecklistView evidence={evidence} frozen={!!frozen} today={today} actBy={fields.actBy} chart={chart} currency={instrument.currency} />
+        ) : isNew && !preview ? (
+          <p className="text-sm opacity-60">Gathering the checklist from IBKR…</p>
+        ) : preview && !preview.ok ? (
+          <p className="text-sm text-rose-600">{preview.message}</p>
+        ) : (
+          <p className="text-sm opacity-60">No Evidence saved yet. Refresh it once the Gateway Session is logged in.</p>
+        )}
+      </div>
+
       {idea && (
         <p className="mt-4 text-xs opacity-50">
           {idea.history.map((h) => `${STATE_LABEL[h.state]} ${new Date(h.at).toLocaleString("nl-BE")}`).join(" → ")}

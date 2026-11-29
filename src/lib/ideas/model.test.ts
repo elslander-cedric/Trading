@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  addEvidence,
   editIdea,
+  latestEvidence,
   effectiveState,
   ideaValue,
   newIdea,
@@ -132,5 +134,22 @@ describe("sizing", () => {
     expect(plannedRisk(buy, 1)).toBe(250);
     expect(plannedRisk(sell, 1)).toBeNull();
     expect(ideaValue(buy, 1)).toBe(3500);
+  });
+});
+
+describe("addEvidence", () => {
+  const version = (at: string) => ({ gatheredAt: at, items: [], facts: { last: 700, atr: 12, nextEarnings: null } });
+
+  it("keeps every version and returns the latest", () => {
+    const idea = newIdea(buy, "id", now);
+    expect(latestEvidence(idea)).toBeNull();
+    const twice = addEvidence(addEvidence(idea, version("a"), now), version("b"), later);
+    expect(twice.evidence.map((v) => v.gatheredAt)).toEqual(["a", "b"]);
+    expect(latestEvidence(twice)?.gatheredAt).toBe("b");
+  });
+
+  it("freezes the Evidence of a Dropped idea", () => {
+    const dropped = transition(newIdea(buy, "id", now), "dropped", noAccount, now);
+    expect(() => addEvidence(dropped, version("a"), later)).toThrow(/can't be refreshed/);
   });
 });

@@ -14,8 +14,8 @@ import {
   type RawOrders,
   type RawPartitionedPnl,
   type RawPosition,
-  type RawSnapshot,
 } from "../ibkr/types";
+import { snapshots } from "../ibkr/snapshot";
 import { buildPortfolio, type Portfolio } from "./model";
 
 export type PortfolioResult =
@@ -32,25 +32,6 @@ const OPTION_FIELDS = [
   SnapshotField.vega,
   SnapshotField.impliedVolatility,
 ];
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/**
- * IBKR's first snapshot request for a contract only subscribes it and returns
- * no values, so retry briefly until each row carries data.
- */
-async function snapshots(conids: number[], fields: string[]): Promise<RawSnapshot[]> {
-  if (conids.length === 0) return [];
-  const path = `/iserver/marketdata/snapshot?conids=${conids.join(",")}&fields=${fields.join(",")}`;
-  let rows: RawSnapshot[] = [];
-  for (let attempt = 0; attempt < 4; attempt++) {
-    rows = await gatewayGet<RawSnapshot[]>(path);
-    const filled = rows.filter((r) => fields.some((f) => r[f] !== undefined)).length;
-    if (filled === conids.length) break;
-    await sleep(500);
-  }
-  return rows;
-}
 
 /** All positions, following the gateway's 100-per-page paging. */
 async function allPositions(accountId: string): Promise<RawPosition[]> {

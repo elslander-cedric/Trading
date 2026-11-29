@@ -182,6 +182,10 @@ _Avoid_: Wizard, analysis, screen
 The facts a Research Checklist gathered, each with its source and time, frozen when the Trade Idea is saved. Refreshing makes a new version and keeps the old one.
 _Avoid_: Data, analysis, snapshot
 
+**Screener**:
+A preset IBKR market scan on one market, such as top gainers or new 52-week highs, used as a way into a new Trade Idea. It lists what the scan returns and ranks nothing itself.
+_Avoid_: Scanner (that is IBKR's tool), stock picker, signals
+
 **Stop Level**:
 The price at which the user plans to give up on a buy Trade Idea. Required for buys. It is a level, not an order.
 _Avoid_: Stop-loss (that is an order type), exit
