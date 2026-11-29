@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Fragment } from "react";
+import { NewIdeaButton } from "@/components/NewIdeaButton";
 import { gatewayLoginUrl } from "@/lib/ibkr/gateway";
 import { instrumentTypes } from "@/lib/ibkr/instrument-types";
 import { money, num, pct, pnlClass, signedMoney } from "@/lib/format";
@@ -65,11 +66,11 @@ export async function PositionsSection() {
       <TypeCards split={split} base={base} />
 
       <Section title="ETFs" count={split.etfs.length}>
-        {split.etfs.length === 0 ? <Empty>No ETF Positions.</Empty> : <StockTable rows={split.etfs} base={base} label="ETFs" />}
+        {split.etfs.length === 0 ? <Empty>No ETF Positions.</Empty> : <StockTable rows={split.etfs} base={base} label="ETFs" ideas />}
       </Section>
 
       <Section title="Stocks" count={split.stocks.length}>
-        {split.stocks.length === 0 ? <Empty>No Stock Positions.</Empty> : <StockTable rows={split.stocks} base={base} label="Stocks" />}
+        {split.stocks.length === 0 ? <Empty>No Stock Positions.</Empty> : <StockTable rows={split.stocks} base={base} label="Stocks" ideas />}
       </Section>
 
       <Section title="Options" count={split.summaries[2].count}>
@@ -184,7 +185,7 @@ function Totals({ portfolio: p }: { portfolio: Portfolio }) {
   );
 }
 
-function StockTable({ rows, base, label }: { rows: Position[]; base: string; label: string }) {
+function StockTable({ rows, base, label, ideas = false }: { rows: Position[]; base: string; label: string; ideas?: boolean }) {
   const t = totals(rows);
   return (
     <Table head={["Instrument", "Qty", "Price", "Avg price", "Value", `Value ${base}`, `Daily ${base}`, `Unrealized ${base}`]}>
@@ -192,6 +193,7 @@ function StockTable({ rows, base, label }: { rows: Position[]; base: string; lab
         <tr key={r.conid}>
           <Td>
             {r.symbol} <span className="text-xs opacity-50">{r.currency}</span>
+            {ideas && r.quantity > 0 && <NewIdeaButton conid={r.conid} symbol={r.symbol} />}
           </Td>
           <Td num>{num(r.quantity, 0)}</Td>
           <Td num>{num(r.marketPrice)}</Td>

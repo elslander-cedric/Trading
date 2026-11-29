@@ -31,6 +31,10 @@ Optional: for realized P&L and dividends this year, set up an IBKR Flex Query an
 
 The app listens only on 127.0.0.1. Only its server talks to the gateway; the browser never does. To use a different gateway address, set `IBKR_GATEWAY_URL`. It must point at this machine.
 
+## Data
+
+Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.
+
 ## Test
 
 ```bash

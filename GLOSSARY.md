@@ -168,6 +168,36 @@ _Avoid_: ROI, yield
 The share of Closed Trades with a realized P&L above €0 after commissions.
 _Avoid_: Hit rate, success rate
 
+## Ideas
+
+**Trade Idea**:
+A saved intention to buy an Instrument, or to sell or reduce an existing Position, with the user's own reason and the Evidence behind it. It is Draft, Ready, Ordered, Dropped or Expired. It never opens a short.
+_Avoid_: Signal, recommendation, setup, trade plan, wizard
+
+**Research Checklist**:
+The fixed steps that gather Evidence for a Trade Idea: market context, technicals, fundamentals, upcoming results, analyst views and news. It lays out facts and gives no verdict or score.
+_Avoid_: Wizard, analysis, screen
+
+**Evidence**:
+The facts a Research Checklist gathered, each with its source and time, frozen when the Trade Idea is saved. Refreshing makes a new version and keeps the old one.
+_Avoid_: Data, analysis, snapshot
+
+**Stop Level**:
+The price at which the user plans to give up on a buy Trade Idea. Required for buys. It is a level, not an order.
+_Avoid_: Stop-loss (that is an order type), exit
+
+**Target Level**:
+The price at which the user plans to take profit on a buy Trade Idea. It is a level, not an order.
+_Avoid_: Take-profit, price target (that is an analyst's view)
+
+**Planned Risk**:
+What a buy Trade Idea would lose between its entry limit price and its Stop Level, in the Base Currency. It can be used to size the order.
+_Avoid_: Risk (on its own), Max Loss (that assumes a full adverse move)
+
+**Analyst View**:
+A third party's published opinion on an Instrument: a recommendation trend, a price target or an earnings estimate. Always shown with its source, never as the app's own forecast.
+_Avoid_: Forecast, rating (on its own), consensus
+
 ## Alerts
 
 **Alert**:
