@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0005
 ---
 
 # Use IBKR's Web API through the local Client Portal Gateway

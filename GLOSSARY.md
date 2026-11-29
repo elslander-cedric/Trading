@@ -95,7 +95,7 @@ _Avoid_: Log, history, trade log
 ## Connection
 
 **Gateway Session**:
-The daily login to IBKR through the Client Portal Gateway. When it expires, the app falls back to Read-only Mode until the user logs in again.
+The daily login to IBKR through the gateway on this Mac (IB Gateway, after the move in ADR 0005). When it expires, the app falls back to Read-only Mode until the user logs in again.
 _Avoid_: Connection, login (on its own)
 
 ## Market
@@ -175,7 +175,7 @@ A saved intention to buy an Instrument, or to sell or reduce an existing Positio
 _Avoid_: Signal, recommendation, setup, trade plan, wizard
 
 **Research Checklist**:
-The fixed steps that gather Evidence for a Trade Idea: market context, technicals, fundamentals, upcoming results, analyst views and news. It lays out facts and gives no verdict or score.
+The fixed steps that gather Evidence for a Trade Idea: upcoming results, market context, technicals, Analyst Views and news, all from IBKR. It lays out facts and gives no verdict or score.
 _Avoid_: Wizard, analysis, screen
 
 **Evidence**:
@@ -199,8 +199,8 @@ What a buy Trade Idea would lose between its entry limit price and its Stop Leve
 _Avoid_: Risk (on its own), Max Loss (that assumes a full adverse move)
 
 **Analyst View**:
-A third party's published opinion on an Instrument: a recommendation trend, a price target or an earnings estimate. Always shown with its source, never as the app's own forecast.
-_Avoid_: Forecast, rating (on its own), consensus
+A third party's published action on an Instrument, such as an upgrade, a downgrade or a price target change, as reported in IBKR's Briefing.com Analyst Actions headlines. Always shown with its source, never as the app's own forecast.
+_Avoid_: Forecast, rating (on its own), consensus, recommendation
 
 ## Alerts
 
