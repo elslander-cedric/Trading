@@ -9,6 +9,7 @@ import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
 import { BackendStatusLine } from "./BackendStatus";
+import { DividendProjectionSection } from "./DividendProjectionSection";
 import { TradingModeHeader } from "./TradingModeHeader";
 
 const REFRESH_SECONDS = 15;
@@ -124,9 +125,14 @@ export default function Page() {
             id: "income",
             label: "Income",
             content: (
-              <Suspense fallback={loading("this year's Flex report")}>
-                <YearToDateSection />
-              </Suspense>
+              <div className="space-y-10">
+                <Suspense fallback={loading("this year's Flex report")}>
+                  <YearToDateSection />
+                </Suspense>
+                <Suspense fallback={loading("projected dividends")}>
+                  <DividendProjectionSection />
+                </Suspense>
+              </div>
             ),
           },
         ]}

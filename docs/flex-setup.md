@@ -68,3 +68,13 @@ The comparison by Instrument Type and the Trades tab need more than year to date
 - **Trades** has `fifoPnlRealized`, `mtmPnl`, `openCloseIndicator` (O/C), `notes` and `ibCommission`.
 - Both sections have `subCategory="ETF"` for ETFs, so Flex tells ETFs from Stocks without `/trsrv/secdef`.
 - **Change in NAV** moves on days without positions (FX on non-EUR cash), which is what the Other line captures.
+
+## 5. Add Open Positions for projected dividends
+
+The Income tab's projected dividends need today's quantity and value of each holding. They come from IB Gateway when it is logged in to the same Account as the Flex report. When it is not (for instance on the Paper Account), the app reads them from the report's **Open Positions** section instead:
+
+1. In **Flex Queries**, edit `trading-app-ytd`.
+2. Under **Sections**, add **Open Positions** and select **all fields**. If it asks for a level of detail, choose **Summary**. The app reads `conid`, `symbol`, `assetCategory`, `currency`, `position`, `positionValue` and `fxRateToBase`, and ignores Lot rows.
+3. Save. The Query ID stays the same.
+
+Without it, the projection still works from the Flex history, but repeats each last payment as it was and shows no yield. The per-share amount comes from the **Cash Transactions** `description` field, which "all fields" already includes.

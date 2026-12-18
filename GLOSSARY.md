@@ -170,6 +170,20 @@ _Avoid_: Return (it is an amount, not a percentage), performance
 The part of the Account's change in Net Liquidation Value, after deposits and withdrawals, that belongs to no Instrument Type: interest, account fees and currency results, both on cash and on Positions held in other currencies. The Instrument Types plus Other add up to the whole.
 _Avoid_: Rest, unallocated, cash P&L
 
+## Income
+
+**Projected Dividend Income**:
+An estimate of the dividends the held Instruments will pay in the next 12 months, before withholding tax, assuming each keeps paying at the rhythm and the last per-share amount of its past payments in the Flex history. IBKR publishes no projection; the app always labels it as an estimate.
+_Avoid_: Forecast, expected dividends (on its own), dividend calendar
+
+**Dividend Frequency**:
+How often an Instrument pays: monthly, quarterly, semi-annual or annual, inferred from the gaps between its last payments. With only one payment seen it is taken as annual.
+_Avoid_: Payout schedule, cadence
+
+**Yield on Current Value**:
+An Instrument's Projected Dividend Income over its Position's current market value.
+_Avoid_: Dividend yield (that is per share, at the market price), yield on cost
+
 ## Trades
 
 **Closed Trade**:

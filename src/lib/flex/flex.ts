@@ -21,6 +21,8 @@ export type FlexDay = {
   cashTransactions: Attrs[];
   /** Base Currency per unit of each currency, on that day. */
   conversionRates: Record<string, number>;
+  /** The Open Positions section at the day's end; undefined when the query does not include it. */
+  openPositions?: Attrs[];
 };
 
 export type FlexReply =
@@ -57,7 +59,7 @@ const parser = new XMLParser({
   attributeNamePrefix: "",
   parseAttributeValue: false,
   parseTagValue: false,
-  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate"].includes(name),
+  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate", "OpenPosition"].includes(name),
 });
 
 type RawStatement = {
@@ -69,6 +71,8 @@ type RawStatement = {
   Trades?: { Trade?: Attrs[] };
   CashTransactions?: { CashTransaction?: Attrs[] };
   ConversionRates?: { ConversionRate?: Attrs[] };
+  /** An empty section parses as "" rather than an object. */
+  OpenPositions?: { OpenPosition?: Attrs[] } | "";
 };
 
 /** Cash transactions can come both as a SUMMARY and a DETAIL row; keep one of each. */
@@ -84,6 +88,9 @@ function toDay(s: RawStatement): FlexDay {
     conversionRates: Object.fromEntries(
       (s.ConversionRates?.ConversionRate ?? []).map((r) => [r.fromCurrency ?? "", Number(r.rate)]),
     ),
+    ...(s.OpenPositions === undefined
+      ? {}
+      : { openPositions: ((s.OpenPositions || {}).OpenPosition ?? []).filter((r) => !r.levelOfDetail || r.levelOfDetail === "SUMMARY") }),
   };
 }
 

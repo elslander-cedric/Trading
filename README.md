@@ -88,6 +88,12 @@ The backend can place limit orders, behind the hard guards of ADR 0002, all enfo
 
 IB Gateway's "Read-Only API" setting must be off for the Paper Account's login, or IBKR refuses even a What-if Check (error 321). Keep it on for the live login.
 
+## Income tab: projected dividends
+
+Below this year's realized P&L and dividends, the Income tab estimates the dividends of the next 12 months (`src/lib/income/`). IBKR has no endpoint for it, so it is worked out from the Flex dividend history and the Instruments held now. For each held Stock or ETF that paid before, the frequency comes from the gaps between its last payments, and the last per-share amount from IBKR's description of the payment ("USD 0.25 PER SHARE"). The next pay months step on from the last one. The 12-month income is that amount times today's quantity for each payment expected, in the dividend's currency and in the Base Currency, with the yield on the Position's current value. A bar per month shows when it is expected. Amounts are gross, before withholding tax, and the section says it is an estimate based on past payments. An Instrument whose last payment is well past its rhythm is listed as not projected.
+
+The holdings are IB Gateway's Positions when it is logged in to the Flex report's Account. Otherwise, as with the Paper Account, the section says so and uses the Flex report: its Open Positions (quantity and value) if the query has that section, else the Instruments of the last Flex day, whose last payment is then repeated as it was, without a yield. It lives on the Income tab because it is the forward view of the dividends shown there.
+
 ## Data
 
 Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. The Order Journal and the order settings live in the same folder (`order-journal/`, `orders.properties`). Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.
