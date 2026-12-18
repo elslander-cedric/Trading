@@ -60,6 +60,10 @@ _Avoid_: Safe mode, view mode
 The state in which the app may send orders, entered only by an explicit switch for the current session. Any change of the IB Gateway connection ends it.
 _Avoid_: Live mode, armed
 
+**Order Ticket**:
+The form where the user fills in one order (side, quantity, limit price, time in force) before its Order Review. It is opened from a Position, the Orders tab, the Combo builder or a Trade Idea. Its figures help; the Order Review's are the ones that count.
+_Avoid_: Order form, order entry, trade window
+
 **Order Review**:
 The screen showing everything about an order before it is sent. Nothing reaches the broker without passing through it: the order is sent by the review's id, within 60 seconds of its What-if Check.
 _Avoid_: Confirmation, preview
@@ -187,7 +191,7 @@ _Avoid_: Hit rate, success rate
 ## Ideas
 
 **Trade Idea**:
-A saved intention to buy an Instrument, or to sell or reduce an existing Position, with the user's own reason and the Evidence behind it. It is Draft, Ready, Ordered, Dropped or Expired. It never opens a short.
+A saved intention to buy an Instrument, or to sell or reduce an existing Position, with the user's own reason and the Evidence behind it. It is Draft, Ready, Ordered, Dropped or Expired; it becomes Ordered when an order placed from it reaches IBKR, and the Order Journal links the two. It never opens a short.
 _Avoid_: Signal, recommendation, setup, trade plan, wizard
 
 **Research Checklist**:
@@ -209,6 +213,10 @@ _Avoid_: Stop-loss (that is an order type), exit
 **Target Level**:
 The price at which the user plans to take profit on a buy Trade Idea. It is a level, not an order.
 _Avoid_: Take-profit, price target (that is an analyst's view)
+
+**Entry Drift**:
+How far the live price is from a Trade Idea's entry limit price when the idea becomes an order. The Order Ticket flags it above a threshold, 2% unless `ideaEntryDriftPercent` in `orders.properties` says otherwise.
+_Avoid_: Slippage (that is about fills), price change
 
 **Planned Risk**:
 What a buy Trade Idea would lose between its entry limit price and its Stop Level, in the Base Currency. It can be used to size the order.

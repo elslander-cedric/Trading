@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { setTradingModeAction } from "@/app/orders/actions";
 import type { TradingModeInfo } from "@/lib/backend/orders";
+import { money } from "@/lib/format";
 import { tradingModeBlockers } from "@/lib/orders/ticket";
 import { useTradingMode } from "./orderEvents";
 
@@ -78,7 +79,7 @@ export function TradingModeSwitch({ initial }: { initial: TradingModeInfo | null
               <p className="mb-3 opacity-70">
                 Until you switch back, or the IB Gateway connection changes, a passed Order Review can be submitted. Order Value Limit:{" "}
                 {Object.entries(info!.currencyLimits ?? {})
-                  .map(([c, v]) => `${c} ${v}`)
+                  .map(([c, v]) => money(v, c, 0))
                   .join(", ")}
                 .
               </p>

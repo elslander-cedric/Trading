@@ -81,7 +81,7 @@ A malformed order (no contract, quantity not a whole number from 1, both `conId`
 | `commission` | `{journalId, commission: {execId, commission, currency, realizedPnl}}` |
 | `orderError` | `{journalId, orderId, code, message}`: IBKR's errors and notices about one placed order, e.g. 201 rejected, 202 cancelled, 399 warnings |
 
-Only orders this backend placed produce events. Each is also written to the order's Order Journal entry.
+Only orders this backend placed produce events. Each is also written to the order's Order Journal entry. The app's Next.js server relays them to the browser as Server-Sent Events at `/orders/events` (ADR 0008).
 
 ## The Order Journal
 

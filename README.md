@@ -50,7 +50,7 @@ What changed in the move:
 
 ## Options tab: Option Chain and Combo builder
 
-Pick an Underlying by search, or with "Chain" on a Stock or ETF row of the Positions tab, then choose an expiry. The chain shows the 24 strikes around the Underlying's price (or every 2.5, 5, 10 or 25 for wider Combos) with bid, ask, last, implied volatility and delta, and says whether the prices are real-time, delayed or frozen. B and S add a call or put as a bought or sold Leg. The Combo builder shows the net debit or credit at mid, Max Loss, max gain and Breakevens at expiry, and refuses any Combo that is not Defined Risk (ADR 0006). An allowed Combo becomes a Combo Draft (`src/lib/orders/combo.ts`) for the order ticket. Nothing on this tab sends an order: the figures are for display, and the order engine works Max Loss out again.
+Pick an Underlying by search, or with "Chain" on a Stock or ETF row of the Positions tab, then choose an expiry. The chain shows the 24 strikes around the Underlying's price (or every 2.5, 5, 10 or 25 for wider Combos) with bid, ask, last, implied volatility and delta, and says whether the prices are real-time, delayed or frozen. B and S add a call or put as a bought or sold Leg. The Combo builder shows the net debit or credit at mid, Max Loss, max gain and Breakevens at expiry, and refuses any Combo that is not Defined Risk (ADR 0006). An allowed Combo becomes a Combo Draft (`src/lib/orders/combo.ts`), and "Order ticket" opens the order ticket with it; one Leg makes a single Option order. The figures here are for display: the order engine works Max Loss out again.
 
 Why a tab of its own: the chain and the builder need the full width and stay open while you compare expiries, and Combos are not Trade Ideas (those are Stocks and ETFs only). Positions links to it.
 
@@ -58,7 +58,14 @@ Behind it, the backend asks IBKR for the Underlying's option parameters (reqSecD
 
 ## Orders (stage 2, ADR 0007)
 
-The backend can place limit orders, behind the hard guards of ADR 0002, all enforced in Java. There is no order ticket in the app yet; the WebSocket protocol is in [docs/orders-protocol.md](docs/orders-protocol.md).
+The backend can place limit orders, behind the hard guards of ADR 0002, all enforced in Java; the WebSocket protocol is in [docs/orders-protocol.md](docs/orders-protocol.md). The order screens on top of it (ADR 0008):
+
+- **Mode indicator, top right, always visible:** Read-only or Trading Mode, with the Account. "Trading Mode…" asks once more, naming the Account and the limits; when the engine would refuse (not connected, live-account lock, no Order Value Limit) it says why instead. When the backend drops back to Read-only Mode, the indicator follows by itself.
+- **Order ticket:** opened from "Order" on a Stock or ETF Position, a search on the Orders tab, "Order ticket" in the Combo builder, or a saved Trade Idea. Stocks and ETFs: buy, or sell from a Position (never more than held), at a limit, with the order value and its share of the Net Liquidation Value. Combos and single Options: a net limit per share that starts at the Legs' mid, as a debit or a credit. It warns when a limit is at or through the market (a buy at the ask, a debit above the mid), since that may fill at once.
+- **Order Review:** always the step before submit. It shows the engine's order value, Max Loss, IBKR's margin change and commission, every refusal and IBKR warning, and a 60-second countdown; Submit works only on a fresh, passing review and in Trading Mode. After submit the dialog follows the order's status live and can cancel it while it works.
+- **Orders tab:** every order working at IBKR, with Cancel for this app's own, and the latest 50 Order Journal entries with their events. It has its own tab because orders start in several places (Positions, Options, Ideas) and this is the one place that lists them all.
+- **From a Trade Idea:** the ticket is filled in with the idea's side, quantity and entry, flags a live price more than `ideaEntryDriftPercent` (default 2) from the entry, and passes the idea's id, so the Order Journal links them. Once the order is placed the idea becomes Ordered.
+- **Trades tab, Idea column:** a Closed Trade shows the Trade Idea it came from, matched through the Order Journal's Executions (IBKR's execution id, which Flex reports as ibExecID) or else the order's perm id (Flex's ibOrderID).
 
 - **Paper Account only for now.** Orders, What-if Checks included, are refused unless IB Gateway is logged in to a Paper Account (`IB_PORT=4002`), or `allowLiveAccount=true` is set in `orders.properties`.
 - **Read-only Mode** at every start and every IB Gateway reconnect. Trading Mode is an explicit switch and ends when the connection changes.
@@ -71,6 +78,9 @@ The backend can place limit orders, behind the hard guards of ADR 0002, all enfo
   # Optional: a limit of its own for orders in one currency, used when IBKR has no rate for it
   orderValueLimit.USD=5500
   allowLiveAccount=false
+  # The order ticket's own setting (the backend ignores it): flag a Trade Idea's order when the
+  # live price is more than this many percent from the idea's entry. Default 2.
+  ideaEntryDriftPercent=2
   ```
 
 - **Limit orders only, Defined Risk only:** Stock and ETF sells only reduce a Position; Options and Combos follow ADR 0006.
