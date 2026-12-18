@@ -1,20 +1,23 @@
 #!/bin/bash
-# Start the IBKR Client Portal Gateway, the Java backend and the app, then open the
-# gateway login page. (The backend talks to IB Gateway, which you start yourself until
-# the move in ADR 0005 is finished.)
-# A running app is reused, and so is a running gateway that is logged in. A running
-# gateway that is logged out is restarted first (see "Stale gateway" below).
-# Ctrl-C stops what this script started.
+# Start the Java backend and the app, and check that IB Gateway is logged in (ADR 0005).
+# If IB Gateway is not listening on its API port, the script opens the IB Gateway app for
+# you to log in (2FA), starts the backend and the app anyway, then opens the app once
+# IB Gateway answers. The backend connects to IB Gateway by itself as soon as it can.
+#
+# IB_PORT is IB Gateway's API port: 4002 (paper, the default) or 4001 (live). For the
+# live Account run `IB_PORT=4001 scripts/start.sh`; the backend is started with it.
+# APP_PORT (3000) and BACKEND_PORT (4100) can be overridden the same way.
+#
+# A running backend or app is reused. Ctrl-C stops what this script started.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-GATEWAY_PORT=5055
-APP_PORT=3000
-BACKEND_PORT=4100
-LOGIN_URL="https://localhost:${GATEWAY_PORT}"
+IB_PORT="${IB_PORT:-4002}"
+APP_PORT="${APP_PORT:-3000}"
+BACKEND_PORT="${BACKEND_PORT:-4100}"
 APP_URL="http://localhost:${APP_PORT}"
-LOG_DIR="$ROOT/gateway/logs"
+export IB_PORT BACKEND_PORT
 
 pids=()
 cleanup() {
@@ -25,7 +28,6 @@ cleanup() {
     wait 2>/dev/null || true
   fi
 }
-trap cleanup EXIT INT TERM
 
 listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
@@ -39,98 +41,95 @@ wait_for_port() {
   exit 1
 }
 
-logged_in() {
-  # IBKR's edge rejects requests without a User-Agent, and bodiless POSTs without a length.
-  curl -sk -A trading-app -d '' --max-time 5 "$LOGIN_URL/v1/api/iserver/auth/status" 2>/dev/null \
-    | grep -q '"authenticated":true'
+account_kind() { [ "$IB_PORT" = 4001 ] && echo "Live Trading" || echo "Paper Trading"; }
+
+# The newest IB Gateway app, whatever its version: IBKR installs it in a folder named
+# after the version, e.g. ~/Applications/IB Gateway 10.54/IB Gateway 10.54.app.
+ib_gateway_app() {
+  local apps=()
+  shopt -s nullglob
+  apps=("$HOME"/Applications/IB\ Gateway*/IB\ Gateway*.app /Applications/IB\ Gateway*/IB\ Gateway*.app)
+  shopt -u nullglob
+  [ ${#apps[@]} -gt 0 ] || return 1
+  printf '%s\n' "${apps[@]}" | grep -v Uninstaller | sort -V | tail -n 1
 }
 
-start_gateway() {
-  [ -x "$ROOT/gateway/bin/run.sh" ] || { echo "No gateway at $ROOT/gateway. See docs/adr/0001." >&2; exit 1; }
-  command -v java >/dev/null || { echo "Java not found; the gateway needs it." >&2; exit 1; }
-  echo "Starting gateway (log: gateway/logs/gateway.out)..."
-  (cd "$ROOT/gateway" && exec bin/run.sh root/conf.yaml) >"$LOG_DIR/gateway.out" 2>&1 &
-  pids+=($!)
-  wait_for_port "$GATEWAY_PORT" "Gateway"
-}
-
-# Stale gateway: when the network drops (Wi-Fi change, sleep), IBKR ends the session
-# but the gateway process keeps its old login state. A new login through that process
-# hangs at 2FA: the phone approval never reaches it. A fresh process logs in fine,
-# so a logged-out gateway is always restarted before the login page opens.
-stop_gateway() {
-  local pid
-  pid=$(lsof -nP -t -iTCP:"$GATEWAY_PORT" -sTCP:LISTEN 2>/dev/null || true)
-  [ -n "$pid" ] || return 0
-  if ! ps -o command= -p "$pid" | grep -q 'clientportal.gw.GatewayStart'; then
-    echo "Port $GATEWAY_PORT is used by something other than the gateway (pid $pid); not stopping it." >&2
-    exit 1
+# IB Gateway opens its API port only once someone is logged in.
+check_ib_gateway() {
+  if listening "$IB_PORT"; then
+    echo "IB Gateway is listening on port $IB_PORT."
+    return 0
   fi
-  echo "Gateway is running but logged out; restarting it so 2FA starts from a clean state..."
-  kill "$pid"
-  for _ in $(seq 1 20); do
-    listening "$GATEWAY_PORT" || return 0
-    sleep 0.5
-  done
-  echo "Gateway (pid $pid) did not stop within 10s." >&2
-  exit 1
+  local app
+  if app=$(ib_gateway_app); then
+    echo "IB Gateway is not listening on port $IB_PORT. Opening $(basename "$app")..."
+    open "$app"
+  else
+    echo "IB Gateway is not listening on port $IB_PORT, and no IB Gateway app was found. Start it yourself." >&2
+  fi
+  echo "Log in there: choose IB API and $(account_kind), and approve 2FA in the phone app."
 }
 
-# 1. Gateway
-if listening "$GATEWAY_PORT" && logged_in; then
-  echo "Gateway already running and logged in."
-else
-  listening "$GATEWAY_PORT" && stop_gateway
-  start_gateway
-fi
-
-# 2. Backend (ADR 0005): builds itself when needed, then listens on 127.0.0.1:4100
-if listening "$BACKEND_PORT"; then
-  echo "Backend already running on port $BACKEND_PORT."
-else
+start_backend() {
+  if listening "$BACKEND_PORT"; then
+    echo "Backend already running on port $BACKEND_PORT."
+    return 0
+  fi
   [ -f "$ROOT/backend/local.properties" ] || { echo "Missing backend/local.properties. See backend/local.properties.example." >&2; exit 1; }
   echo "Building backend..."
   (cd "$ROOT/backend" && ./gradlew -q installDist)
-  echo "Starting backend (log: backend/build/backend.out)..."
+  echo "Starting backend on port $BACKEND_PORT for IB Gateway on $IB_PORT (log: backend/build/backend.out)..."
   (cd "$ROOT/backend" && exec build/install/trading-backend/bin/trading-backend) >"$ROOT/backend/build/backend.out" 2>&1 &
   pids+=($!)
   wait_for_port "$BACKEND_PORT" "Backend"
-fi
+}
 
-# 3. App
-if listening "$APP_PORT"; then
-  echo "App already running on port $APP_PORT."
-else
+start_app() {
+  if listening "$APP_PORT"; then
+    echo "App already running on port $APP_PORT."
+    return 0
+  fi
   echo "Starting app..."
-  (cd "$ROOT" && exec npm run dev) &
+  (cd "$ROOT" && BACKEND_URL="ws://127.0.0.1:${BACKEND_PORT}/ws" exec npx next dev -H 127.0.0.1 -p "$APP_PORT") &
   pids+=($!)
   wait_for_port "$APP_PORT" "App"
-fi
+}
 
-# 4. Login page, then the app once the gateway session is authenticated
-if logged_in; then
-  echo "Already logged in."
-else
-  echo "Opening $LOGIN_URL — log in and approve 2FA."
-  open "$LOGIN_URL"
-  echo "Waiting for login (up to 10 minutes)..."
-  for _ in $(seq 1 300); do
-    logged_in && break
-    sleep 2
-  done
-  logged_in || { echo "Not logged in after 10 minutes; open $APP_URL yourself once you are." >&2; }
-fi
+# Open the app once IB Gateway is logged in, waiting up to 10 minutes for the login.
+open_app_when_logged_in() {
+  if ! listening "$IB_PORT"; then
+    echo "Waiting for the IB Gateway login (up to 10 minutes)..."
+    for _ in $(seq 1 300); do
+      listening "$IB_PORT" && break
+      sleep 2
+    done
+  fi
+  if listening "$IB_PORT"; then
+    echo "Opening $APP_URL"
+    open "$APP_URL"
+  else
+    echo "IB Gateway is still not listening on port $IB_PORT; open $APP_URL yourself once you are logged in." >&2
+  fi
+}
 
-if logged_in; then
-  echo "Logged in. Opening $APP_URL"
-  open "$APP_URL"
-fi
+main() {
+  trap cleanup EXIT INT TERM
+  check_ib_gateway
+  start_backend
+  start_app
+  open_app_when_logged_in
 
-if [ ${#pids[@]} -eq 0 ]; then
-  echo "Nothing new was started; exiting."
-  trap - EXIT
-  exit 0
-fi
+  if [ ${#pids[@]} -eq 0 ]; then
+    echo "Nothing new was started; exiting."
+    trap - EXIT
+    exit 0
+  fi
 
-echo "Press Ctrl-C to stop."
-wait
+  echo "Press Ctrl-C to stop."
+  wait
+}
+
+# Sourcing the script (for a test) defines the functions without starting anything.
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+  main "$@"
+fi
