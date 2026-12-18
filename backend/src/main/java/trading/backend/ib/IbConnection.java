@@ -4,6 +4,7 @@ import com.ib.client.DefaultEWrapper;
 import com.ib.client.EClientSocket;
 import com.ib.client.EJavaSignal;
 import com.ib.client.EReader;
+import com.ib.client.NewsProvider;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -120,6 +121,21 @@ public final class IbConnection {
         }
 
         @Override
+        public void newsProviders(NewsProvider[] newsProviders) {
+            requests.onNewsProviders(newsProviders);
+        }
+
+        @Override
+        public void historicalNews(int requestId, String time, String providerCode, String articleId, String headline) {
+            requests.onHistoricalNews(requestId, time, providerCode, articleId, headline);
+        }
+
+        @Override
+        public void historicalNewsEnd(int requestId, boolean hasMore) {
+            requests.onHistoricalNewsEnd(requestId, hasMore);
+        }
+
+        @Override
         public void connectionClosed() {
             requests.onDisconnected();
             update(status.withState("disconnected", now(), "IB Gateway closed the connection."));
@@ -147,7 +163,10 @@ public final class IbConnection {
                 case CONNECTION_RESTORED -> update(status.withState("connected", now(), errorMsg));
                 case NOT_CONNECTED -> { /* ensureConnected reports this with a clearer message */ }
                 case FARM_STATUS -> log.debug("IB Gateway notice {}: {}", errorCode, errorMsg);
-                case REQUEST_ERROR -> log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
+                case REQUEST_ERROR -> {
+                    log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
+                    requests.onRequestError(id, errorCode, errorMsg);
+                }
             }
         }
     }

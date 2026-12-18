@@ -20,7 +20,7 @@ class IbConnectionTest {
                 .filter(m -> Modifier.isPublic(m.getModifiers()))
                 .map(m -> m.getName())
                 .toList();
-        assertEquals(List.of("currentTime"), methods);
+        assertEquals(List.of("currentTime", "newsHeadlines", "newsProviders"), methods.stream().sorted().toList());
         assertTrue(methods.stream().noneMatch(n -> forbidden.matcher(n).find()), methods.toString());
     }
 
