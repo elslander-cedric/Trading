@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availabilityLabel, buildEvidence, chartSeries, earningsWarning, parseEarnings, scanMarketFor, type ChecklistInput } from "./checklist";
+import { availabilityLabel, buildEvidence, chartSeries, earningsWarning, parseEarnings, scanMarketFor, toQuote, type ChecklistInput } from "./checklist";
 import type { Bar } from "./indicators";
 
 const bars: Bar[] = Array.from({ length: 300 }, (_, i) => {
@@ -46,6 +46,7 @@ describe("scanMarketFor and availabilityLabel", () => {
   it("maps listing exchanges to scanner markets", () => {
     expect(scanMarketFor("NASDAQ")?.location).toBe("STK.US.MAJOR");
     expect(scanMarketFor("LSEETF")?.location).toBe("STK.EU.LSE");
+    expect(scanMarketFor("IBIS2")?.location).toBe("STK.EU.IBIS"); // how IB Gateway names Xetra for some ETFs
     expect(scanMarketFor("ENEXT.BE")).toBeNull();
   });
 
@@ -88,6 +89,13 @@ describe("buildEvidence", () => {
     expect(ev.items.find((i) => i.label === "Last price")?.source).toBe("IBKR snapshot, frozen (last close)");
   });
 
+  it("says the earnings date is not available, as IB Gateway has no free source for it", () => {
+    const stock = buildEvidence({ ...input, quote: { ...input.quote!, nextEarnings: null } });
+    expect(stock.items[0]).toMatchObject({ label: "Next earnings", value: "Not available" });
+    expect(stock.items[0].source).toMatch(/ADR 0005/);
+    expect(stock.facts.nextEarnings).toBeNull();
+  });
+
   it("skips earnings for an ETF and says when history is missing", () => {
     const etf = buildEvidence({ ...input, instrument: { ...input.instrument, type: "ETF" }, bars: [], movers: null });
     expect(etf.items[0].value).toBe("Not applicable to an ETF");
@@ -103,5 +111,21 @@ describe("chartSeries", () => {
     expect(close.points).toHaveLength(252);
     expect(ema20.points).toHaveLength(252);
     expect(ema200.points).toHaveLength(101); // first EMA 200 value is bar 199 of 300
+  });
+});
+
+describe("toQuote", () => {
+  const q = { conId: 1, last: 102, close: 100, bid: null, ask: null, dataType: "delayed" as const };
+
+  it("computes today's change against the previous close and keeps the data type", () => {
+    expect(toQuote(q)).toEqual({ last: 102, changePct: expect.closeTo(0.02, 10), availability: "D", nextEarnings: null });
+    expect(toQuote({ ...q, dataType: "delayed-frozen" })?.availability).toBe("Y");
+    expect(availabilityLabel(toQuote({ ...q, dataType: "frozen" })!.availability)).toBe("frozen (last close)");
+  });
+
+  it("falls back to the close without a last price, and has no change then", () => {
+    expect(toQuote({ ...q, last: null })).toMatchObject({ last: 100, changePct: null });
+    expect(toQuote({ ...q, last: null, close: null, dataType: null })).toEqual({ last: null, changePct: null, availability: null, nextEarnings: null });
+    expect(toQuote(undefined)).toBeNull();
   });
 });

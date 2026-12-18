@@ -166,8 +166,7 @@ function Start({ account, onPick }: { account: AccountFacts | null; onPick: (i: 
 
 function SearchResults({ result, onPick }: { result: SearchResult | null; onPick: (i: IdeaInstrument) => void }) {
   if (!result) return null;
-  if (result.state === "logged-out") return <p className="mt-3 text-sm opacity-70">Search needs the Gateway Session. See the banner above.</p>;
-  if (result.state === "gateway-down") return <p className="mt-3 text-sm opacity-70">The IBKR gateway is not running.</p>;
+  if (result.state === "backend-down") return <p className="mt-3 text-sm opacity-70">Search needs the trading backend and IB Gateway. See the status line above.</p>;
   if (result.state === "error") return <p className="mt-3 text-sm text-rose-600">{result.message}</p>;
   if (result.instruments.length === 0) return <p className="mt-3 text-sm opacity-70">No Stocks or ETFs found.</p>;
   return (
@@ -465,7 +464,7 @@ function IdeaForm({
         ) : preview && !preview.ok ? (
           <p className="text-sm text-rose-600">{preview.message}</p>
         ) : (
-          <p className="text-sm opacity-60">No Evidence saved yet. Refresh it once the Gateway Session is logged in.</p>
+          <p className="text-sm opacity-60">No Evidence saved yet. Refresh it once IB Gateway is connected.</p>
         )}
       </div>
 

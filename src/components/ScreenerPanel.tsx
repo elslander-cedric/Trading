@@ -67,6 +67,7 @@ export function ScreenerPanel({ onPick }: { onPick: (i: IdeaInstrument) => void 
         <>
           <p className="mt-3 text-xs opacity-60">
             {result.rows.length} results from the IBKR scanner, in its order · prices {availabilityLabel(result.availability)}
+            {!result.precise && " · IBKR says the ranking is not exact without a real-time subscription for this market"}
           </p>
           <div className="mt-1 max-h-80 overflow-auto rounded-lg border border-current/10">
             <table className="w-full text-sm">

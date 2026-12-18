@@ -1,9 +1,10 @@
+import type { BackendQuote, MarketDataType } from "../backend/market";
 import { num, pct } from "../format";
 import { atr, ema, last, range, rsi, volumeRatio, type Bar } from "./indicators";
 import type { EvidenceItem, EvidenceVersion, IdeaInstrument } from "./model";
 
 /**
- * The Research Checklist's IBKR-based steps, as pure functions: gateway data in,
+ * The Research Checklist's IBKR-based steps, as pure functions: backend data in,
  * Evidence out. Every item states a fact with its source and time, and never a verdict.
  */
 
@@ -11,11 +12,28 @@ export type Quote = {
   last: number | null;
   /** Today's change as a fraction (0.012 = +1.2%). */
   changePct: number | null;
-  /** Snapshot field 6509, e.g. "R" (real-time), "D" (delayed) or "Z" (frozen). */
+  /** "R" (real-time), "D" (delayed), "Z" (frozen) or "Y" (frozen, delayed), as Client Portal's field 6509 had it. */
   availability: string | null;
-  /** Snapshot field 7686, e.g. "01/28/2027 Aftr Mkt". */
+  /**
+   * The next earnings date, e.g. "01/28/2027 Aftr Mkt". IB Gateway has no free source for it
+   * (ADR 0005), so it is always null now; the parsing and the warning stay for when one exists.
+   */
   nextEarnings: string | null;
 };
+
+const AVAILABILITY_CODE: Record<MarketDataType, string> = { "real-time": "R", delayed: "D", frozen: "Z", "delayed-frozen": "Y" };
+
+/** A backend snapshot as a Quote. Today's change is against the previous close. Without a last price, the close stands in. */
+export function toQuote(q: BackendQuote | undefined): Quote | null {
+  if (!q) return null;
+  const changePct = q.last !== null && q.close !== null && q.close > 0 ? q.last / q.close - 1 : null;
+  return {
+    last: q.last ?? q.close,
+    changePct,
+    availability: q.dataType ? AVAILABILITY_CODE[q.dataType] : null,
+    nextEarnings: null,
+  };
+}
 
 export type Mover = { symbol: string; changePct: number | null };
 
@@ -53,10 +71,11 @@ const US_EXCHANGES = new Set(["NASDAQ", "NYSE", "ARCA", "AMEX", "BATS", "IEX"]);
 export function scanMarketFor(exchange: string): ScanMarket | null {
   if (US_EXCHANGES.has(exchange)) return SCAN_MARKETS.US;
   if (exchange === "LSEETF") return SCAN_MARKETS.LSE;
+  if (exchange === "IBIS2") return SCAN_MARKETS.IBIS;
   return SCAN_MARKETS[exchange] ?? null;
 }
 
-// --- Parsing gateway values ---
+// --- Parsing IBKR values ---
 
 const AVAILABILITY: Record<string, string> = {
   R: "real-time",
@@ -141,7 +160,7 @@ export function buildEvidence(input: ChecklistInput): EvidenceVersion {
       asOf: at,
     });
   } else {
-    items.push({ step: "results", label: "Next earnings", value: "Not reported by IBKR", source: "IBKR snapshot", asOf: at });
+    items.push({ step: "results", label: "Next earnings", value: "Not available", source: "IB Gateway has no free earnings calendar (ADR 0005)", asOf: at });
   }
 
   // Market context
