@@ -3,7 +3,11 @@
  * server receives them. Types only: the calls are in client.ts.
  */
 
-/** A listed contract. `stockType` is "ETF" for ETFs; "COMMON", "ADR", "REIT" and so on for Stocks. */
+/**
+ * A listed contract. `stockType` is "ETF" for ETFs; "COMMON", "ADR", "REIT" and so on for Stocks.
+ * `industry` and `category` are IBKR's classification ("Technology", "Semiconductors"); null when IBKR gives none,
+ * as for ETFs and CFDs. `underConId` is the Underlying of an Option or CFD.
+ */
 export type BackendInstrument = {
   conId: number;
   symbol: string;
@@ -14,6 +18,9 @@ export type BackendInstrument = {
   exchange: string;
   currency: string;
   stockType: string | null;
+  industry: string | null;
+  category: string | null;
+  underConId: number | null;
 };
 
 export type MarketDataType = "real-time" | "frozen" | "delayed" | "delayed-frozen";
