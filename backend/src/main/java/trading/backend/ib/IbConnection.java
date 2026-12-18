@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -252,6 +253,17 @@ public final class IbConnection {
         }
 
         @Override
+        public void securityDefinitionOptionalParameter(int reqId, String exchange, int underlyingConId, String tradingClass,
+                String multiplier, Set<String> expirations, Set<Double> strikes) {
+            marketData.onOptionParameter(reqId, exchange, tradingClass, multiplier, expirations, strikes);
+        }
+
+        @Override
+        public void securityDefinitionOptionalParameterEnd(int reqId) {
+            marketData.onOptionParametersEnd(reqId);
+        }
+
+        @Override
         public void scannerParameters(String xml) {
             marketData.onScannerParameters(xml);
         }
@@ -360,6 +372,7 @@ public final class IbConnection {
         public void tickOptionComputation(int tickerId, int field, int tickAttrib, double impliedVol, double delta,
                 double optPrice, double pvDividend, double gamma, double vega, double theta, double undPrice) {
             requests.account().onOptionComputation(tickerId, field, impliedVol, delta, gamma, vega, theta);
+            marketData.onOptionComputation(tickerId, field, impliedVol, delta, gamma, vega, theta, undPrice);
         }
 
         @Override

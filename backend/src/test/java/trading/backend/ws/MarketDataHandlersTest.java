@@ -45,4 +45,18 @@ class MarketDataHandlersTest {
         assertEquals(50, MarketDataHandlers.rows(params("{\"rows\":500}")));
         assertEquals(25, MarketDataHandlers.rows(params("{\"rows\":25}")));
     }
+
+    @Test
+    void checksOptionChainParameters() throws Exception {
+        assertEquals("SPY", MarketDataHandlers.tradingClass(params("{\"tradingClass\":\"SPY\"}")));
+        assertThrows(IllegalArgumentException.class, () -> MarketDataHandlers.tradingClass(params("{\"tradingClass\":\"spy;x\"}")));
+        assertEquals("2026-12-18", MarketDataHandlers.expiry(params("{\"expiry\":\"2026-12-18\"}")));
+        assertThrows(IllegalArgumentException.class, () -> MarketDataHandlers.expiry(params("{\"expiry\":\"20261218\"}")));
+        assertEquals(List.of(710.0, 712.5), MarketDataHandlers.strikes(params("{\"strikes\":[710,712.5,710]}")));
+        assertThrows(IllegalArgumentException.class, () -> MarketDataHandlers.strikes(params("{\"strikes\":[]}")));
+        assertThrows(IllegalArgumentException.class, () -> MarketDataHandlers.strikes(params("{\"strikes\":[0]}")));
+        assertThrows(IllegalArgumentException.class, () -> MarketDataHandlers.strikes(params("{\"strikes\":[\"710\"]}")));
+        var tooMany = "{\"strikes\":[" + "1,".repeat(25) + "1]}";
+        assertThrows(IllegalArgumentException.class, () -> MarketDataHandlers.strikes(params(tooMany)));
+    }
 }

@@ -51,3 +51,47 @@ export type BackendScanRequest = {
   avgVolumeAbove: number | null;
   rows: number;
 };
+
+// --- The Option Chain ---
+
+/** One trading class, such as "SPY": expiries are YYYY-MM-DD, soonest first; strikes lowest first, across all expiries. */
+export type BackendOptionClass = { tradingClass: string; multiplier: number; expirations: string[]; strikes: number[] };
+
+/** What IBKR lists for an Underlying's Options. The Underlying's own trading class comes first. */
+export type BackendOptionParameters = {
+  underConId: number;
+  symbol: string;
+  currency: string;
+  exchanges: string[];
+  classes: BackendOptionClass[];
+};
+
+/** One listed Option, SMART-routed. */
+export type BackendOptionContract = {
+  conId: number;
+  symbol: string;
+  tradingClass: string;
+  /** YYYY-MM-DD */
+  expiry: string;
+  strike: number;
+  right: "C" | "P";
+  multiplier: number;
+  exchange: string;
+  currency: string;
+};
+
+/** One Option's snapshot. `impliedVol` is a fraction (0.25 for 25%); the Greeks are IBKR's model values, per share. */
+export type BackendOptionQuote = {
+  conId: number;
+  bid: number | null;
+  ask: number | null;
+  last: number | null;
+  close: number | null;
+  impliedVol: number | null;
+  delta: number | null;
+  gamma: number | null;
+  vega: number | null;
+  theta: number | null;
+  underlyingPrice: number | null;
+  dataType: MarketDataType | null;
+};
