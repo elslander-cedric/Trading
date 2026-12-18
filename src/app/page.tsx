@@ -4,10 +4,12 @@ import { Tabs } from "@/components/Tabs";
 import { AllocationSection, PerformanceSection, TypeComparisonSection, YearToDateSection } from "./AnalyticsSections";
 import { IdeasSection } from "./IdeasSection";
 import { OptionsSection } from "./OptionsSection";
+import { OrdersSection } from "./OrdersSection";
 import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
 import { BackendStatusLine } from "./BackendStatus";
+import { TradingModeHeader } from "./TradingModeHeader";
 
 const REFRESH_SECONDS = 15;
 
@@ -16,11 +18,15 @@ const loading = (what: string) => <p className="opacity-60">Loading {what}…</p
 export default function Page() {
   return (
     <main className="mx-auto w-full max-w-6xl px-6 py-8">
-      <header className="mb-4 flex items-baseline justify-between gap-4">
+      <header className="mb-4 flex items-start justify-between gap-4">
         <h1 className="text-2xl font-semibold">Portfolio</h1>
-        <span className="rounded-full border border-current/20 px-3 py-1 text-xs font-medium uppercase tracking-wide opacity-70">
-          Read-only
-        </span>
+        <Suspense
+          fallback={
+            <span className="rounded-full border border-current/20 px-3 py-1 text-xs font-medium uppercase tracking-wide opacity-70">Read-only</span>
+          }
+        >
+          <TradingModeHeader />
+        </Suspense>
       </header>
       <div className="mb-6">
         <Suspense fallback={loading("the Account")}>
@@ -93,6 +99,15 @@ export default function Page() {
             content: (
               <Suspense fallback={loading("the Option Chain")}>
                 <OptionsSection />
+              </Suspense>
+            ),
+          },
+          {
+            id: "orders",
+            label: "Orders",
+            content: (
+              <Suspense fallback={loading("orders")}>
+                <OrdersSection />
               </Suspense>
             ),
           },

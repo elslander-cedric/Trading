@@ -7,6 +7,7 @@ import { money, num, pct } from "@/lib/format";
 import { daysToExpiry, dataTypeLabel, mid, type ChainCell } from "@/lib/options/chain";
 import { draftCombo, previewCombo, type Bound, type ComboInput, type PricedLeg } from "@/lib/options/combo-preview";
 import type { ComboAction } from "@/lib/orders/combo";
+import { openOrderTicket } from "./OrderTicket";
 
 /** The Account facts the Combo builder needs to check covered calls and cash-secured puts. */
 export type CoverFacts = {
@@ -61,7 +62,7 @@ export function OptionsPanel({ cover, today }: { cover: CoverFacts | null; today
   return (
     <div className="space-y-8">
       <p className="text-sm opacity-60">
-        Browse an Underlying&apos;s Option Chain and put a Combo together. Everything here is market data and arithmetic: nothing sends an order.
+        Browse an Underlying&apos;s Option Chain and put a Combo together. Everything here is market data and arithmetic; a Combo goes to the order ticket, and its Order Review, from here.
       </p>
       <Start cover={cover} pending={pending} onPick={open} />
       {chain && !chain.ok && <p className="text-sm text-rose-600">{chain.message}</p>}
@@ -467,8 +468,18 @@ function ComboBuilder({
             </div>
           )}
 
+          {draft.ok && (
+            <div className="mb-3 flex items-center gap-3">
+              <button className={button} onClick={() => openOrderTicket({ kind: "combo", draft: draft.draft })}>
+                Order ticket
+              </button>
+              <span className="text-xs opacity-60">
+                {legs.length === 1 ? "A single Option goes as a one-Leg Combo." : "Opens the ticket with this Combo Draft."} The Order Review comes before anything is sent.
+              </span>
+            </div>
+          )}
           <p className="mb-2 text-xs opacity-60">
-            For display only: the order engine works Max Loss out again and that is the guard. Nothing here sends an order.
+            These figures are for display only: the order engine works Max Loss out again and that is the guard.
           </p>
           {draft.ok && (
             <details className="text-sm">
