@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import trading.backend.ib.IbConnection;
+import trading.backend.ib.News;
 import trading.backend.ws.Dispatcher;
 import trading.backend.ws.Dispatcher.Handler;
 import trading.backend.ws.WsServer;
@@ -26,7 +27,9 @@ public final class Main {
 
         Map<String, Handler> handlers = Map.of(
                 "status", params -> CompletableFuture.completedFuture(ib.status()),
-                "time", params -> ib.requests().currentTime().thenApply(seconds -> Map.of("epochSeconds", seconds)));
+                "time", params -> ib.requests().currentTime().thenApply(seconds -> Map.of("epochSeconds", seconds)),
+                "newsProviders", params -> ib.requests().newsProviders(),
+                "newsHeadlines", params -> ib.requests().newsHeadlines(News.query(params)));
         var dispatcher = new Dispatcher(json, handlers);
 
         var ws = new WsServer(dispatcher);

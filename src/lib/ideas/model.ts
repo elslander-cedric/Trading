@@ -25,8 +25,8 @@ export type IdeaInstrument = {
   type: IdeaInstrumentType;
 };
 
-/** Research Checklist steps, in display order. Fundamentals, analyst views and news come later. */
-export type EvidenceStep = "results" | "market" | "technicals";
+/** Research Checklist steps, in display order. Fundamentals come later. */
+export type EvidenceStep = "results" | "market" | "technicals" | "analysts" | "news";
 
 /** One fact, with where it came from and how current it is. */
 export type EvidenceItem = { step: EvidenceStep; label: string; value: string; source: string; asOf: string };

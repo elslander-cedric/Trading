@@ -7,6 +7,7 @@ import { parseSnapshotNumber } from "../portfolio/model";
 import { buildEvidence, chartSeries, scanMarketFor, type Mover, type Quote } from "./checklist";
 import { toBars, type Bar, type RawHistoryBar } from "./indicators";
 import type { EvidenceVersion, IdeaInstrument } from "./model";
+import { gatherNewsEvidence } from "./news-gather";
 import { runScan } from "./scanner";
 import { scanRequest } from "./screener";
 
@@ -89,5 +90,7 @@ export async function gatherChecklist(instrument: IdeaInstrument): Promise<Check
     vix: toQuote(byConid.get(VIX_CONID)),
     movers: mv,
   });
+  // News and Analyst Views come from IB Gateway through the backend (ADR 0005).
+  evidence.items.push(...(await gatherNewsEvidence(instrument.conid)));
   return { evidence, chart: chartSeries(bars) };
 }

@@ -20,6 +20,10 @@ A Java service in `backend/` connects to IB Gateway with IBKR's official Java cl
 - The daily login moves from the browser to IB Gateway's own window, still with 2FA.
 - Stage 2 (orders) and stage 3 (automation) build on this connection.
 
+## News and Analyst Views (2026-12-18)
+
+The Research Checklist's two news steps are headlines only, never article bodies: Analyst Views are the last 90 days of Briefing.com Analyst Actions (BRFUPDN), News the last 7 days of Briefing.com General Market Columns (BRFG) and Dow Jones Newsletters (DJNL). The app first asks IB Gateway which providers the account has and requests only those, because asking for a missing one fails the whole request (IBKR error 321). A missing provider shows as "Not available on this account". The Paper Account had all three on 2026-12-18. DJNL returned no headlines for any single stock tried, so in practice News is BRFG's company columns, which appear mostly around results.
+
 ## Considered Options
 
 - A second username for IB Gateway, next to the Client Portal gateway: rejected, because the user wants one username.
