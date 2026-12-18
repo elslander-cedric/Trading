@@ -50,13 +50,17 @@ function tradeMtm(t: Attrs): number {
   return (num(t.closePrice) - num(t.tradePrice)) * num(t.quantity) * (num(t.multiplier) || 1);
 }
 
-export function dayTypePnl(day: FlexDay): DayTypePnl {
+/** Base Currency per unit of `currency` on `day`; the row's own rate when the day lists none. */
+export function rateToBase(day: FlexDay): (currency: string | undefined, row: Attrs) => number {
   const base = day.changeInNav?.currency ?? "EUR";
-  /** Base Currency per unit of `currency`; the row's own rate when the day lists none. */
-  const rate = (currency: string | undefined, row: Attrs) => {
+  return (currency, row) => {
     if (!currency || currency === base) return 1;
     return day.conversionRates[currency] ?? (currency === row.currency ? num(row.fxRateToBase) || 1 : 1);
   };
+}
+
+export function dayTypePnl(day: FlexDay): DayTypePnl {
+  const rate = rateToBase(day);
 
   const byType: Record<HistoryType, number> = { ETF: 0, Stock: 0, Option: 0, CFD: 0 };
   const add = (row: Attrs, amountBase: number) => {

@@ -14,9 +14,13 @@ const FIELDS = {
   trades: [
     ...INSTRUMENT,
     "tradeID", "ibOrderID", "ibExecID", "transactionType", "levelOfDetail", "tradeDate", "dateTime", "buySell", "quantity",
-    "tradePrice", "closePrice", "mtmPnl", "fifoPnlRealized", "ibCommission", "ibCommissionCurrency", "openCloseIndicator", "notes",
+    "tradePrice", "closePrice", "mtmPnl", "fifoPnlRealized", "ibCommission", "ibCommissionCurrency", "taxes", "openCloseIndicator", "notes",
   ],
   cashTransactions: [...INSTRUMENT, "type", "amount", "dateTime"],
+  commissionDetails: [
+    "tradeID", "currency", "totalCommission", "brokerExecutionCharge", "brokerClearingCharge", "thirdPartyExecutionCharge",
+    "thirdPartyClearingCharge", "thirdPartyRegulatoryCharge", "regFINRATradingActivityFee", "regSection31TransactionFee", "regOther", "other",
+  ],
 };
 
 function pick(row: Attrs, keys: string[]): Attrs {
@@ -33,5 +37,6 @@ export function trimDay(day: FlexDay): FlexDay {
     trades: day.trades.map((r) => pick(r, FIELDS.trades)),
     cashTransactions: day.cashTransactions.map((r) => pick(r, FIELDS.cashTransactions)),
     conversionRates: day.conversionRates,
+    ...(day.commissionDetails && { commissionDetails: day.commissionDetails.map((r) => pick(r, FIELDS.commissionDetails)) }),
   };
 }

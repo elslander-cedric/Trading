@@ -9,6 +9,7 @@ import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
 import { BackendStatusLine } from "./BackendStatus";
+import { CostsSection } from "./CostsSection";
 import { TradingModeHeader } from "./TradingModeHeader";
 
 const REFRESH_SECONDS = 15;
@@ -71,6 +72,9 @@ export default function Page() {
                 </Suspense>
                 <Suspense fallback={loading("P&L per type")}>
                   <TypeComparisonSection />
+                </Suspense>
+                <Suspense fallback={loading("costs and charges")}>
+                  <CostsSection />
                 </Suspense>
               </div>
             ),

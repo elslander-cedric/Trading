@@ -192,6 +192,29 @@ describe("the days of a report", () => {
     expect(d.changeInNav?.endingValue).toBe("391.2");
     expect(d.priorPeriodPositions).toHaveLength(1);
     expect(d.conversionRates).toEqual({ USD: 0.86351 });
+    expect(d.commissionDetails).toBeUndefined();
+  });
+
+  const withDetails = (section: string) => `<FlexQueryResponse queryName="trading-app-ytd" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U1" fromDate="20251118" toDate="20251118" period="" whenGenerated="20261128;050000">
+${section}
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>`;
+
+  it("reads Commission Details, and tells an empty section from a missing one", () => {
+    const full = parseFlexReply(
+      withDetails(`<UnbundledCommissionDetails>
+<UnbundledCommissionDetail tradeID="7" exchange="ARCA" totalCommission="-1" brokerExecutionCharge="-0.8" thirdPartyRegulatoryCharge="-0.2" />
+</UnbundledCommissionDetails>`),
+    );
+    const empty = parseFlexReply(withDetails("<UnbundledCommissionDetails />"));
+    if (full.kind !== "report" || empty.kind !== "report") throw new Error("expected reports");
+    expect(full.days[0].commissionDetails).toEqual([
+      { tradeID: "7", exchange: "ARCA", totalCommission: "-1", brokerExecutionCharge: "-0.8", thirdPartyRegulatoryCharge: "-0.2" },
+    ]);
+    expect(empty.days[0].commissionDetails).toEqual([]);
   });
 });
 
