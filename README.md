@@ -4,48 +4,41 @@ A personal, local-only trading app for one LYNX (Interactive Brokers) Account. S
 
 ## Run it
 
-The IBKR Client Portal Gateway is not committed. See ADR 0001 for how it is set up. Once it is in `gateway/`, run:
+The app reads the Account through IB Gateway, IBKR's login app on this Mac, and a Java service in `backend/` that holds the connection (ADR 0005). Set up IB Gateway and the TWS API once, as described in [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md). The backend needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example`). Then run:
 
 ```bash
-scripts/start.sh
+scripts/start.sh                # IB Gateway on the Paper Account (port 4002)
+IB_PORT=4001 scripts/start.sh   # IB Gateway on the live Account (port 4001)
 ```
 
-This starts the gateway and the app, unless either is already running, and opens https://localhost:5055. A gateway that is running but logged out is restarted first: after a network drop it keeps a stale login and 2FA approvals never reach it. So if 2FA hangs, run the script again. Log in there with your LYNX account and approve 2FA in the phone app. The script then opens http://localhost:3000 by itself. The session lasts at most a day. Ctrl-C stops whatever the script started. The gateway's output goes to `gateway/logs/gateway.out`.
+The script checks that IB Gateway is listening on `IB_PORT`. If it is not, it opens the IB Gateway app: log in there with your LYNX account (IB API, Live or Paper Trading) and approve 2FA in the phone app. It then builds and starts the backend and the app, unless either is already running, and opens http://localhost:3000 once IB Gateway answers. The login lasts at most a day. Ctrl-C stops whatever the script started. The backend's output goes to `backend/build/backend.out`. `APP_PORT` and `BACKEND_PORT` move the app and the backend off 3000 and 4100.
 
 To do the same by hand:
 
-1. Start the IBKR Client Portal Gateway, which is not committed. See ADR 0001 for how it is set up.
+1. Start IB Gateway and log in.
+2. Start the backend. It listens on `127.0.0.1:4100` and connects to IB Gateway by itself, retrying every few seconds while IB Gateway is down or logged out.
 
    ```bash
-   cd gateway && bin/run.sh root/conf.yaml
+   cd backend && ./gradlew installDist && IB_PORT=4001 build/install/trading-backend/bin/trading-backend
    ```
 
-2. Log in at https://localhost:5055 with your LYNX account and approve 2FA in the phone app. The session lasts at most a day.
 3. Start the app, then open http://localhost:3000.
 
    ```bash
    npm run dev
    ```
 
-Optional: for realized P&L and dividends this year, set up an IBKR Flex Query and token as described in [docs/flex-setup.md](docs/flex-setup.md).
+Optional: for realized P&L, dividends and Performance, set up an IBKR Flex Query and token as described in [docs/flex-setup.md](docs/flex-setup.md).
 
-The app listens only on 127.0.0.1. Only its server talks to the gateway; the browser never does. To use a different gateway address, set `IBKR_GATEWAY_URL`. It must point at this machine.
-
-## Backend (moving to IB Gateway)
-
-The app is moving from the Client Portal gateway to IB Gateway and the TWS API (ADR 0005). A Java service in `backend/` holds the connection to IB Gateway, using IBKR's official Java client, and offers it to the app over a WebSocket on `127.0.0.1:4100`. `scripts/start.sh` builds and starts it. It needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example` and [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md)). The line under the Account status shows whether the backend and IB Gateway are connected. The Research Checklist's News and Analyst Views steps already come from it: if the backend is not running, those two steps say so and the rest of the checklist still works.
-
-To run it by hand:
-
-```bash
-cd backend && ./gradlew installDist && build/install/trading-backend/bin/trading-backend
-```
-
-The Account status line, the Overview totals and Allocation, the Positions, Ideas and Rebalance tabs and the Performance chart's benchmarks load from IB Gateway through the backend. Performance no longer uses PortfolioAnalyst: its returns come from the Flex history. Without a market data subscription IBKR sends delayed data, so Option Greeks can be about 15 minutes old; the Positions tab says so.
+The app and the backend listen only on 127.0.0.1. Only the app's server talks to the backend, and only the backend talks to IB Gateway; the browser never does. The line under the Account status shows whether the backend and IB Gateway are connected. If the backend is not running, the Research Checklist's News and Analyst Views steps say so and the rest of the checklist still works.
 
 Backend tests: `cd backend && ./gradlew test`.
 
-What has moved so far:
+## IB Gateway (ADR 0005)
+
+The app used to read IBKR through the Client Portal gateway (ADR 0001). That has been removed: everything now comes from IB Gateway through the backend, apart from the Flex history, which the app reads from IBKR's Flex Web Service.
+
+What changed in the move:
 
 - **Ideas tab:** symbol search, prices, daily bars, the Research Checklist's market data and the Screener come from IB Gateway through the backend. So do the held quantity, "start from a Position" and the exchange rates for sizing. The next-earnings date is shown as "Not available": IB Gateway has no free source for it (ADR 0005).
 - **Rebalance tab:** Positions, cash and whether a holding is an ETF or a Stock come from IB Gateway. Right after the backend starts, IBKR may not have said yet whether a holding is an ETF; until then it counts as a Stock.

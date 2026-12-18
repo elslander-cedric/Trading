@@ -95,7 +95,7 @@ _Avoid_: Log, history, trade log
 ## Connection
 
 **Gateway Session**:
-The daily login to IBKR through the gateway on this Mac (IB Gateway, after the move in ADR 0005). When it expires, the app falls back to Read-only Mode until the user logs in again.
+The daily login to IBKR in IB Gateway on this Mac (ADR 0005). It replaced the Client Portal gateway's browser login (ADR 0001), which the app no longer uses. When it expires, the app falls back to Read-only Mode until the user logs in again.
 _Avoid_: Connection, login (on its own)
 
 ## Market

@@ -1,6 +1,6 @@
 # IB Gateway setup
 
-The app is moving from the Client Portal gateway to IB Gateway and the TWS API (ADR 0005). These steps are yours to do. Nothing here costs money or needs a new username.
+The app reads IBKR through IB Gateway and the TWS API (ADR 0005). These steps are yours to do. Nothing here costs money or needs a new username.
 
 Menu names are as IBKR shows them in IB Gateway 10.x and may differ slightly in your version.
 
@@ -17,7 +17,7 @@ The app's Java service uses IBKR's official Java client. It is read from the ins
 2. Install it as a normal Mac app.
 3. Start it, choose **IB API** and **Paper Trading**, and log in with the Paper Account. Approve 2FA if asked. (Live Trading comes only after every feature is built and tested; see ADR 0002.)
    - When you switch to live later: choose **Live Trading** and log in with your usual LYNX username and password. Approve 2FA in the phone app.
-   - This logs out the Client Portal gateway, because IBKR allows one session per username. Until the move is finished, use one or the other.
+   - IBKR allows one session per username, so logging in here logs out any other IBKR login with the same username, such as TWS or the mobile app's trading session.
    - If IBKR's IB Gateway does not accept the LYNX login, check LYNX's download page for its own build and tell Claude.
 
 ## 3. API settings
@@ -37,6 +37,6 @@ Click **OK**. IB Gateway keeps these settings.
 
 ## 4. Daily use
 
-- Log in to IB Gateway once a day with 2FA, like the Client Portal login today.
+- Log in to IB Gateway once a day with 2FA.
 - IB Gateway restarts itself once a day. Keep the auto-restart time outside the hours you use the app (**Configure → Settings → Lock and Exit**).
-- When the move is finished, `scripts/start.sh` opens IB Gateway, starts the Java service and the app, and waits until port 4002 answers.
+- `scripts/start.sh` checks that IB Gateway is listening on its API port (4002, or 4001 with `IB_PORT=4001`). If not, it opens the IB Gateway app for you to log in, starts the Java service and the app, and opens the app once the port answers.
