@@ -2,9 +2,10 @@ import { connection } from "next/server";
 import { Fragment } from "react";
 import { NewIdeaButton } from "@/components/NewIdeaButton";
 import { gatewayLoginUrl } from "@/lib/ibkr/gateway";
-import { instrumentTypes } from "@/lib/ibkr/instrument-types";
 import { money, num, pct, pnlClass, signedMoney } from "@/lib/format";
+import { marketDataSummary } from "@/lib/portfolio/from-backend";
 import { loadPortfolio } from "@/lib/portfolio/load";
+import { loadPortfolioFromBackend, type BackendPortfolioResult } from "@/lib/portfolio/load-backend";
 import type { Portfolio, Position } from "@/lib/portfolio/model";
 import { splitByType, sumKnown, totals, type Split, type UnderlyingGroup } from "@/lib/portfolio/split";
 
@@ -42,28 +43,37 @@ export async function StatusLine({ refreshSeconds }: { refreshSeconds: number })
   );
 }
 
-/** Overview tab: the Account totals. */
+/** Overview tab: the Account totals, from IB Gateway. */
 export async function TotalsSection() {
   await connection();
-  const result = await loadPortfolio();
-  if (result.state !== "ok") return <NeedsGateway />;
-  return <Totals portfolio={result.portfolio} />;
+  const result = await loadPortfolioFromBackend();
+  if (result.state !== "ok") return <NeedsIbGateway result={result} />;
+  return (
+    <div className="space-y-2">
+      <Totals portfolio={result.portfolio} />
+      <AccountTime result={result} />
+    </div>
+  );
 }
 
-/** Positions tab: the split view by Instrument Type, then cash and open orders. */
+/** Positions tab: the split view by Instrument Type, then cash and open orders, from IB Gateway. */
 export async function PositionsSection() {
   await connection();
-  const result = await loadPortfolio();
-  if (result.state !== "ok") return <NeedsGateway />;
+  const result = await loadPortfolioFromBackend();
+  if (result.state !== "ok") return <NeedsIbGateway result={result} />;
 
   const p = result.portfolio;
-  const shares = p.positions.filter((x) => x.kind === "stock-or-etf");
-  const split = splitByType(p, await instrumentTypes(shares.map((x) => x.conid)));
+  const split = splitByType(p, result.stockTypes);
   const base = p.baseCurrency;
+  const marketData = marketDataSummary(p.positions);
 
   return (
     <div className="space-y-8">
-      <TypeCards split={split} base={base} />
+      <div className="space-y-2">
+        <TypeCards split={split} base={base} />
+        <AccountTime result={result} />
+        {marketData && <p className="text-sm opacity-60">{marketData}</p>}
+      </div>
 
       <Section title="ETFs" count={split.etfs.length}>
         {split.etfs.length === 0 ? <Empty>No ETF Positions.</Empty> : <StockTable rows={split.etfs} base={base} label="ETFs" ideas />}
@@ -97,7 +107,9 @@ export async function PositionsSection() {
         </Section>
 
         <Section title="Open orders" count={p.openOrders.length}>
-          {p.openOrders.length === 0 ? (
+          {p.openOrdersUnknown ? (
+            <Empty>IBKR did not list the open orders in time. They show again on the next refresh.</Empty>
+          ) : p.openOrders.length === 0 ? (
             <Empty>No open orders.</Empty>
           ) : (
             <Table head={["Instrument", "Side", "Qty", "Type", "Limit", "TIF", "Status"]}>
@@ -157,8 +169,20 @@ function TypeCards({ split, base }: { split: Split; base: string }) {
   );
 }
 
-function NeedsGateway() {
-  return <Empty>Needs the Gateway Session. See the banner above.</Empty>;
+function NeedsIbGateway({ result }: { result: Exclude<BackendPortfolioResult, { state: "ok" }> }) {
+  if (result.state === "backend-down") {
+    return <Empty>Needs the trading backend, which is not running. See the line under the Account status.</Empty>;
+  }
+  return <Empty>IB Gateway could not provide the Account: {result.reason}</Empty>;
+}
+
+function AccountTime({ result }: { result: Extract<BackendPortfolioResult, { state: "ok" }> }) {
+  return (
+    <p className="text-xs opacity-50">
+      From IB Gateway · loaded {result.loadedAt.toLocaleTimeString("nl-BE")}
+      {result.accountTime && ` · IBKR account values as of ${result.accountTime}`}
+    </p>
+  );
 }
 
 function Totals({ portfolio: p }: { portfolio: Portfolio }) {

@@ -41,6 +41,8 @@ To run it by hand:
 cd backend && ./gradlew installDist && build/install/trading-backend/bin/trading-backend
 ```
 
+The Overview totals and the Positions tab already load from IB Gateway through the backend; the other tabs still use the Client Portal gateway until they move. Without a market data subscription IBKR sends delayed data, so Option Greeks can be about 15 minutes old; the Positions tab says so.
+
 Backend tests: `cd backend && ./gradlew test`.
 
 ## Data

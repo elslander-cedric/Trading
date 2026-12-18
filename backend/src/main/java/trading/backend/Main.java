@@ -29,7 +29,8 @@ public final class Main {
                 "status", params -> CompletableFuture.completedFuture(ib.status()),
                 "time", params -> ib.requests().currentTime().thenApply(seconds -> Map.of("epochSeconds", seconds)),
                 "newsProviders", params -> ib.requests().newsProviders(),
-                "newsHeadlines", params -> ib.requests().newsHeadlines(News.query(params)));
+                "newsHeadlines", params -> ib.requests().newsHeadlines(News.query(params)),
+                "portfolio", params -> ib.requests().account().snapshot(firstAccount(ib)));
         var dispatcher = new Dispatcher(json, handlers);
 
         var ws = new WsServer(dispatcher);
@@ -41,5 +42,11 @@ public final class Main {
             ib.stop();
             ws.stop();
         }, "shutdown"));
+    }
+
+    /** The Account: the first account the login can see. */
+    private static String firstAccount(IbConnection ib) {
+        var accounts = ib.status().accounts();
+        return accounts.isEmpty() ? null : accounts.get(0);
     }
 }

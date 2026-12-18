@@ -20,6 +20,7 @@ public final class IbRequests {
     private static final long TIMEOUT_SECONDS = 10;
 
     private final EClientSocket client;
+    private final AccountFeed account;
     private CompletableFuture<Long> pendingTime;
     private CompletableFuture<List<News.Provider>> pendingProviders;
     /** News request ids get their own range, so they never meet another request's ids. */
@@ -29,6 +30,12 @@ public final class IbRequests {
 
     IbRequests(EClientSocket client) {
         this.client = client;
+        this.account = new AccountFeed(client);
+    }
+
+    /** The Account's totals, cash, Positions and open orders (read-only subscriptions). */
+    public AccountFeed account() {
+        return account;
     }
 
     /** IB Gateway's clock, in epoch seconds. Doubles as a round-trip check. */
@@ -98,6 +105,7 @@ public final class IbRequests {
     }
 
     synchronized void onDisconnected() {
+        account.onDisconnected();
         var gone = new IllegalStateException("IB Gateway disconnected.");
         if (pendingTime != null) pendingTime.completeExceptionally(gone);
         if (pendingProviders != null) pendingProviders.completeExceptionally(gone);

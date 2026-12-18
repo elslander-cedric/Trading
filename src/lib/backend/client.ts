@@ -1,4 +1,5 @@
 import "server-only";
+import type { BackendPortfolio } from "./portfolio";
 import type { BackendStatus, IbStatus } from "./status";
 
 /**
@@ -133,4 +134,9 @@ export function newsProviders(): Promise<NewsProvider[]> {
 /** Headlines for one contract from the given providers over the last `days` days. Asking for a provider the account lacks is an IBKR error (321). */
 export function newsHeadlines(conid: number, providers: string[], days: number, max = 50): Promise<NewsHeadlines> {
   return client.request<NewsHeadlines>("newsHeadlines", { conid, providers, days, max });
+}
+
+/** The Account's totals, cash, Positions and open orders from IB Gateway. Throws when it can't. */
+export function backendPortfolio(): Promise<BackendPortfolio> {
+  return client.request<BackendPortfolio>("portfolio");
 }
