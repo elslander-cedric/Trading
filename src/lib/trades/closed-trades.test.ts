@@ -37,6 +37,15 @@ describe("closedTrades", () => {
     expect(t.tradeReturn).toBeCloseTo(216 / 1420);
   });
 
+  it("keeps IBKR's Execution and order ids, to find the Trade Idea it came from", () => {
+    const [t] = closedTrades([
+      ex("2026-01-05", { ...stock, quantity: "10", tradePrice: "100", openCloseIndicator: "O", ibExecID: "a.b.01.01", ibOrderID: "77" }),
+      ex("2026-02-05", { ...stock, quantity: "-10", tradePrice: "110", openCloseIndicator: "C", ibExecID: "c.d.01.01", ibOrderID: "78" }),
+    ]);
+    expect(t.execIds).toEqual(["a.b.01.01", "c.d.01.01"]);
+    expect(t.orderIds).toEqual(["77", "78"]);
+  });
+
   it("leaves a Position that is still open out", () => {
     expect(closedTrades([ex("2026-01-05", { ...stock, quantity: "10", tradePrice: "100", openCloseIndicator: "O" })])).toEqual([]);
   });

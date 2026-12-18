@@ -184,5 +184,10 @@ const FINISHED = new Set(["Filled", "Cancelled", "ApiCancelled", "Inactive"]);
 
 /** Whether a journalled order may still be cancelled: submitted and not finished. */
 export function isWorking(entry: Pick<JournalEntry, "state" | "ibOrderId">): boolean {
-  return entry.ibOrderId !== null && !FINISHED.has(entry.state);
+  return entry.ibOrderId !== null && !isFinished(entry.state);
+}
+
+/** Whether IBKR has finished with an order in this status: filled, cancelled or inactive. */
+export function isFinished(status: string): boolean {
+  return FINISHED.has(status);
 }

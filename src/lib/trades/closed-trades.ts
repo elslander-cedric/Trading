@@ -29,6 +29,9 @@ export type ClosedTrade = {
   tradeReturn: number | null;
   endedBy: "trade" | "expiry" | "assignment" | "exercise";
   openedBeforeHistory: boolean;
+  /** IBKR's ids of the Executions (ibExecID) and orders (ibOrderID) in it, in date order: how a trade finds its Trade Idea. */
+  execIds: string[];
+  orderIds: string[];
 };
 
 const num = (v: string | undefined) => (v === undefined || v === "" ? 0 : Number(v));
@@ -186,6 +189,8 @@ function symbolOf(legs: Leg[]): string {
   return `${underlying} ${expiries} ${strikes}`;
 }
 
+const unique = (ids: (string | undefined)[]) => [...new Set(ids.filter((id): id is string => !!id))];
+
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 function toClosedTrade(legs: Leg[]): ClosedTrade {
@@ -219,6 +224,8 @@ function toClosedTrade(legs: Leg[]): ClosedTrade {
     tradeReturn: basis ? pnlLocal / basis : null,
     endedBy,
     openedBeforeHistory: beforeHistory,
+    execIds: unique(all.map((f) => f.row.ibExecID)),
+    orderIds: unique(all.map((f) => f.row.ibOrderID)),
   };
 }
 

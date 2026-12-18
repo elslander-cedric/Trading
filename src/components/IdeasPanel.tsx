@@ -15,6 +15,7 @@ import {
 } from "@/app/ideas/actions";
 import { ChecklistView } from "@/components/ChecklistView";
 import { ScreenerPanel } from "@/components/ScreenerPanel";
+import { openOrderTicket } from "@/components/OrderTicket";
 import { money, num, pct } from "@/lib/format";
 import {
   effectiveState,
@@ -40,6 +41,9 @@ export type AccountFacts = {
 
 /** Fired by "New Trade Idea" buttons elsewhere (Positions tab) with the conid. */
 export const NEW_IDEA_EVENT = "new-trade-idea";
+
+/** Fired by the Trades tab's Idea column with a Trade Idea's id. */
+export const OPEN_IDEA_EVENT = "open-trade-idea";
 
 type Editing =
   | { kind: "new"; instrument: Pick<IdeaInstrument, "conid" | "symbol" | "currency"> & Partial<IdeaInstrument> }
@@ -68,6 +72,16 @@ export function IdeasPanel({ ideas, account, today }: { ideas: TradeIdea[]; acco
     return () => window.removeEventListener(NEW_IDEA_EVENT, onNew);
   }, [account]);
 
+  // An idea from the Trades tab's Idea column.
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const idea = ideas.find((i) => i.id === (e as CustomEvent<string>).detail);
+      if (idea) setEditing({ kind: "edit", idea });
+    };
+    window.addEventListener(OPEN_IDEA_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_IDEA_EVENT, onOpen);
+  }, [ideas]);
+
   // Keep an open edit in step with what the server saved.
   const current = editing?.kind === "edit" ? ideas.find((i) => i.id === editing.idea.id) ?? editing.idea : null;
 
@@ -75,7 +89,7 @@ export function IdeasPanel({ ideas, account, today }: { ideas: TradeIdea[]; acco
     <div className="space-y-8">
       <p className="text-sm opacity-60">
         A Trade Idea records what you plan to do and why. It lays out facts and never tells you what to buy or sell.
-        Nothing here sends an order.
+        An order from a saved idea goes through the order ticket and its Order Review.
       </p>
 
       {editing ? (
@@ -432,6 +446,25 @@ function IdeaForm({
             {idea && (
               <button className={button} disabled={pending} onClick={() => move("dropped")}>
                 Drop
+              </button>
+            )}
+            {idea && state !== "expired" && (
+              <button
+                className={button}
+                disabled={pending}
+                title="Opens the order ticket with the saved idea's side, quantity and entry"
+                onClick={() =>
+                  openOrderTicket({
+                    kind: "stock",
+                    conid: idea.instrument.conid,
+                    action: idea.side === "buy" ? "BUY" : "SELL",
+                    quantity: idea.quantity,
+                    limitPrice: idea.entryLimit,
+                    idea: { id: idea.id, entry: idea.entryLimit },
+                  })
+                }
+              >
+                Order ticket
               </button>
             )}
           </>

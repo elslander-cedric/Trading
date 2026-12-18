@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { Fragment } from "react";
 import { NewIdeaButton } from "@/components/NewIdeaButton";
 import { OptionChainButton } from "@/components/OptionChainButton";
+import { OrderButton } from "@/components/OrderButton";
 import { money, num, pct, pnlClass, signedMoney } from "@/lib/format";
 import { marketDataSummary } from "@/lib/portfolio/from-backend";
 import { loadPortfolioFromBackend, type BackendPortfolioResult } from "@/lib/portfolio/load-backend";
@@ -214,6 +215,7 @@ function StockTable({ rows, base, label, ideas = false }: { rows: Position[]; ba
             {r.symbol} <span className="text-xs opacity-50">{r.currency}</span>
             {ideas && r.quantity > 0 && <NewIdeaButton conid={r.conid} symbol={r.symbol} />}
             {ideas && r.quantity > 0 && <OptionChainButton conid={r.conid} symbol={r.symbol} />}
+            {ideas && r.quantity > 0 && <OrderButton conid={r.conid} symbol={r.symbol} />}
           </Td>
           <Td num>{num(r.quantity, 0)}</Td>
           <Td num>{num(r.marketPrice)}</Td>

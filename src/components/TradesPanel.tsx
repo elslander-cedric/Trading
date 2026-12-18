@@ -6,6 +6,7 @@ import { periods } from "@/lib/history/periods";
 import type { HistoryType } from "@/lib/history/type-pnl";
 import { tradeStats, type ClosedTrade } from "@/lib/trades/closed-trades";
 import { pct, pnlClass, signedMoney } from "@/lib/format";
+import { OPEN_IDEA_EVENT } from "./IdeasPanel";
 
 /** Trades tab: statistics per Instrument Type and the Closed Trades of a period. */
 
@@ -15,7 +16,20 @@ const ENDED: Record<ClosedTrade["endedBy"], string> = { trade: "", expiry: "expi
 const shortDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 
-export function TradesPanel({ trades, firstDate, today, baseCurrency }: { trades: ClosedTrade[]; firstDate: string; today: string; baseCurrency: string }) {
+export function TradesPanel({
+  trades,
+  firstDate,
+  today,
+  baseCurrency,
+  ideas = {},
+}: {
+  trades: ClosedTrade[];
+  firstDate: string;
+  today: string;
+  baseCurrency: string;
+  /** The Trade Ideas each Closed Trade came from, by trade id. */
+  ideas?: Record<string, { id: string; label: string }[]>;
+}) {
   const options = useMemo(() => periods([firstDate, ...trades.map((t) => t.closed)], today), [trades, firstDate, today]);
   const [periodId, setPeriodId] = useState("ytd");
   const [type, setType] = useState<HistoryType | "all">("all");
@@ -97,6 +111,7 @@ export function TradesPanel({ trades, firstDate, today, baseCurrency }: { trades
                   <th className={`${th} text-right`}>P&amp;L</th>
                   <th className={`${th} text-right`}>P&amp;L {baseCurrency}</th>
                   <th className={`${th} text-right`}>Return</th>
+                  <th className={`${th} text-left`}>Idea</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-current/10">
@@ -114,6 +129,21 @@ export function TradesPanel({ trades, firstDate, today, baseCurrency }: { trades
                     <td className={`${td} text-right ${pnlClass(t.pnlLocal)}`}>{signedMoney(t.pnlLocal, t.currency || baseCurrency)}</td>
                     <td className={`${td} text-right ${pnlClass(t.pnlBase)}`}>{money(t.pnlBase)}</td>
                     <td className={`${td} text-right ${pnlClass(t.tradeReturn)}`}>{t.tradeReturn === null ? "—" : pct(t.tradeReturn, 1, true)}</td>
+                    <td className={td}>
+                      {(ideas[t.id] ?? []).map((i) => (
+                        <button
+                          key={i.id}
+                          className="mr-2 text-xs underline-offset-2 hover:underline"
+                          title="Open the Trade Idea"
+                          onClick={() => {
+                            window.dispatchEvent(new CustomEvent(OPEN_IDEA_EVENT, { detail: i.id }));
+                            window.location.hash = "ideas";
+                          }}
+                        >
+                          {i.label}
+                        </button>
+                      ))}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -127,7 +157,8 @@ export function TradesPanel({ trades, firstDate, today, baseCurrency }: { trades
         P&amp;L is net of commissions, converted at the closing day&apos;s rate. Return is measured on the amount paid to open (Stocks,
         ETFs, CFDs), the premium (single Options) or the Max Loss (Combos). An assigned or exercised Option closes at its intrinsic value,
         and the shares start at that day&apos;s market price, unlike IBKR&apos;s statements, where the premium adjusts the shares&apos; cost.
-        Trades opened before {shortDate(firstDate)} use IBKR&apos;s realized P&amp;L, so they have no Return or holding period.
+        Trades opened before {shortDate(firstDate)} use IBKR&apos;s realized P&amp;L, so they have no Return or holding period. Idea shows the
+        Trade Idea an order in the trade was placed from, found through the Order Journal.
       </p>
     </div>
   );
