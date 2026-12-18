@@ -53,19 +53,19 @@ _Avoid_: Paper gain, open profit
 ## Ordering
 
 **Read-only Mode**:
-The state in which the app cannot send orders. Every session starts in it.
+The state in which the app cannot send orders. Every session starts in it, and so does every reconnect to IB Gateway. A What-if Check is still allowed: it sends nothing.
 _Avoid_: Safe mode, view mode
 
 **Trading Mode**:
-The state in which the app may send orders, entered only by an explicit switch for the current session.
+The state in which the app may send orders, entered only by an explicit switch for the current session. Any change of the IB Gateway connection ends it.
 _Avoid_: Live mode, armed
 
 **Order Review**:
-The screen showing everything about an order before it is sent. Nothing reaches the broker without passing through it.
+The screen showing everything about an order before it is sent. Nothing reaches the broker without passing through it: the order is sent by the review's id, within 60 seconds of its What-if Check.
 _Avoid_: Confirmation, preview
 
 **Order Value Limit**:
-The maximum value a single order may have, €5,000 to start. Value means quantity × limit price for Stocks and ETFs, the premium paid for bought Options, and the Max Loss for sold Options and Combos. Anything above it is refused before reaching the Order Review.
+The maximum value a single order may have, €5,000 to start. Value means quantity × limit price for Stocks and ETFs, the premium paid for bought Options, and the Max Loss for sold Options and Combos. Anything above it is refused before reaching the Order Review. It is set in `orders.properties` in the data folder, optionally with a limit of its own per order currency (ADR 0007).
 _Avoid_: Max order size, cap
 
 **Combo**:
@@ -105,7 +105,7 @@ IBKR's evaluation of an order's margin and commission impact without sending it.
 _Avoid_: Simulation, dry run
 
 **Order Journal**:
-The app's own permanent record of every order it sent, with its Order Review details and every status change.
+The app's own permanent record of every Order Review, refused ones included, and of every order it sent, with every status change, Execution and cancel. One JSON file per review, written by the backend (ADR 0003, ADR 0007).
 _Avoid_: Log, history, trade log
 
 ## Connection

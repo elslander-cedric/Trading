@@ -1,6 +1,6 @@
 # Trading
 
-A personal, local-only trading app for one LYNX (Interactive Brokers) Account. Stage 1 is a read-only Portfolio view. Domain terms are in [GLOSSARY.md](GLOSSARY.md); decisions are in [docs/adr](docs/adr).
+A personal, local-only trading app for one LYNX (Interactive Brokers) Account. Stage 1 is a read-only Portfolio view; stage 2 adds manual orders, on the Paper Account for now. Domain terms are in [GLOSSARY.md](GLOSSARY.md); decisions are in [docs/adr](docs/adr).
 
 ## Run it
 
@@ -56,9 +56,31 @@ Why a tab of its own: the chain and the builder need the full width and stay ope
 
 Behind it, the backend asks IBKR for the Underlying's option parameters (reqSecDefOptParams), then the contract details of each shown strike (one request per strike; the whole expiry at once takes IBKR over ten seconds for SPY), then free, non-regulatory snapshots with IBKR's option computations. At most 40 snapshots are open at once, so a chain never uses up the account's market data lines. An option snapshot ends about a second after its bid and ask arrive (three when the Greeks are late) rather than after IBKR's 11 seconds: a 48-Option SPY chain loads in about 4 seconds.
 
+## Orders (stage 2, ADR 0007)
+
+The backend can place limit orders, behind the hard guards of ADR 0002, all enforced in Java. There is no order ticket in the app yet; the WebSocket protocol is in [docs/orders-protocol.md](docs/orders-protocol.md).
+
+- **Paper Account only for now.** Orders, What-if Checks included, are refused unless IB Gateway is logged in to a Paper Account (`IB_PORT=4002`), or `allowLiveAccount=true` is set in `orders.properties`.
+- **Read-only Mode** at every start and every IB Gateway reconnect. Trading Mode is an explicit switch and ends when the connection changes.
+- **Review, then submit.** A review runs the guards and IBKR's What-if Check and returns a review id; submitting sends exactly that order, once, within 60 seconds.
+- **Order Value Limit** in `~/Library/Application Support/Trading App/orders.properties` (not in the repo, not in the UI). Raising it means editing the file and restarting the backend. Without it every order is refused:
+
+  ```properties
+  orderValueLimit=5000
+  orderValueLimitCurrency=EUR
+  # Optional: a limit of its own for orders in one currency, used when IBKR has no rate for it
+  orderValueLimit.USD=5500
+  allowLiveAccount=false
+  ```
+
+- **Limit orders only, Defined Risk only:** Stock and ETF sells only reduce a Position; Options and Combos follow ADR 0006.
+- **Order Journal:** every review, submission, status change, Execution and cancel is written to `order-journal/` in the data folder.
+
+IB Gateway's "Read-Only API" setting must be off for the Paper Account's login, or IBKR refuses even a What-if Check (error 321). Keep it on for the live login.
+
 ## Data
 
-Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.
+Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. The Order Journal and the order settings live in the same folder (`order-journal/`, `orders.properties`). Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.
 
 ## Test
 

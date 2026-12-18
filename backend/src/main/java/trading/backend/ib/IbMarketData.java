@@ -38,9 +38,10 @@ import trading.backend.ib.OptionMapping.OptionQuote;
 import trading.backend.ib.OptionMapping.ParameterRow;
 
 /**
- * The allow-list's market data part, for Trade Ideas and the Option Chain: symbol search,
- * contract details, price snapshots, daily bars, the market scanner, an Underlying's option
- * parameters, an expiry's Options and their snapshots with Greeks. Read-only: no order calls. Like {@link IbRequests},
+ * The allow-list's market data part, for Trade Ideas, the Option Chain and the order guards:
+ * symbol search, contract details, price snapshots, daily bars, the market scanner, an
+ * Underlying's option parameters, an expiry's Options and their snapshots with Greeks, and
+ * exchange rates. Read-only: no order calls. Like {@link IbRequests},
  * it keeps IBKR's client private, so these methods are the only requests it can send.
  *
  * <p>IBKR's pacing limits are kept here: at most 40 messages a second in all; one symbol
@@ -142,6 +143,38 @@ public final class IbMarketData {
         })).toList();
         return CompletableFuture.allOf(quotes.toArray(CompletableFuture[]::new))
                 .thenApply(x -> quotes.stream().map(CompletableFuture::join).toList());
+    }
+
+    /**
+     * How many units of `to` one unit of `from` is worth, from IBKR's IDEALPRO forex pair:
+     * a quote snapshot where the account has forex data, else the last daily midpoint bar.
+     * IDEALPRO lists each pair one way only (EUR.USD, not USD.EUR), so the other way is tried
+     * when the first has no price. Null when neither has one.
+     */
+    public CompletableFuture<Double> exchangeRate(String from, String to) {
+        return forex(from, to).thenCompose(rate -> rate != null
+                ? CompletableFuture.completedFuture(rate)
+                : forex(to, from).thenApply(inverse -> inverse == null || inverse == 0 ? null : 1 / inverse));
+    }
+
+    private CompletableFuture<Double> forex(String symbol, String currency) {
+        if (!delayedFrozenAsked) {
+            delayedFrozenAsked = true;
+            send(() -> client.reqMarketDataType(4));
+        }
+        var c = new Contract();
+        c.symbol(symbol);
+        c.secType("CASH");
+        c.currency(currency);
+        c.exchange("IDEALPRO");
+        CompletableFuture<Quote> quote = call("exchange rate", SNAPSHOT_SECONDS, p -> p.quote.build(0),
+                id -> client.reqMktData(id, c, "", true, false, null), client::cancelMktData);
+        return quote.thenApply(MarketMapping::midpoint).thenCompose(mid -> {
+            if (mid != null) return CompletableFuture.completedFuture(mid);
+            CompletableFuture<List<DailyBar>> bars = history.submit(() -> call("exchange rate history", HISTORY_SECONDS, null,
+                    id -> client.reqHistoricalData(id, c, "", "5 D", "1 day", "MIDPOINT", 0, 1, false, null), client::cancelHistoricalData));
+            return bars.handle((list, failure) -> failure != null || list == null || list.isEmpty() ? null : list.get(list.size() - 1).close());
+        });
     }
 
     /**

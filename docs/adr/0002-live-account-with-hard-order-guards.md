@@ -17,6 +17,10 @@ The app trades only the real LYNX Account. The Paper Account exists solely to te
 
 Earlier the same day the plan was to use only the Paper Account until every feature was built. The user then chose to run on the live Account, read-only: IB Gateway is logged in live and the backend defaults to its live port 4001. Two things keep it read-only until stage 2: the backend's allow-list has no order calls, and IB Gateway's Read-Only API setting is on (confirmed by the user). The Paper Account (port 4002, `IB_PORT=4002`) remains for testing order features before they are switched on live, as above. Flex reports come from the live Account.
 
+## Stage 2: orders on paper first (2026-12-18)
+
+The order engine (ADR 0007) applies these guards in the Java backend. For this build phase it adds a live-account lock: orders, What-if Checks included, go only to a Paper Account unless `allowLiveAccount=true` is set in `orders.properties`. The Order Value Limit lives in that same file in the data folder. IB Gateway's Read-Only API setting stays on for the live login until the lock is lifted.
+
 ## Considered Options
 
 - Paper-first for daily use: rejected. The user wants the app to act on the real Account.

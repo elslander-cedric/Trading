@@ -9,6 +9,17 @@ import type {
   BackendScan,
   BackendScanRequest,
 } from "./market";
+import type {
+  ComboOrderRequest,
+  JournalEntry,
+  OrderEvents,
+  OrderRequest,
+  OrderReview,
+  OrderSubmission,
+  TradingModeInfo,
+  TradingModeName,
+  WorkingOrder,
+} from "./orders";
 import type { BackendPortfolio } from "./portfolio";
 import type { BackendStatus, IbStatus } from "./status";
 
@@ -40,6 +51,8 @@ class BackendClient {
   private pending = new Map<string, Pending>();
   /** The latest status the backend pushed, kept so a page doesn't have to ask. */
   status: IbStatus | null = null;
+  /** Listeners for pushed events other than "status". */
+  listeners = new Map<string, Set<(data: unknown) => void>>();
 
   private open(): Promise<WebSocket> {
     if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve(this.socket);
@@ -84,6 +97,10 @@ class BackendClient {
     }
     if (message.event === "status") {
       this.status = message.data as IbStatus;
+      return;
+    }
+    if (typeof message.event === "string") {
+      for (const listener of this.listeners.get(message.event) ?? []) listener(message.data);
       return;
     }
     if (typeof message.id !== "string") return;
@@ -199,4 +216,55 @@ export function optionContracts(underConId: number, tradingClass: string, expiry
 /** One snapshot per Option with IV and Greeks, real-time when subscribed, else delayed or frozen. At most 50. */
 export function optionSnapshots(conIds: number[]): Promise<BackendOptionQuote[]> {
   return client.request("optionSnapshots", { conIds }, MARKET_TIMEOUT_MS);
+}
+
+// --- Orders (docs/orders-protocol.md). The guards are in the backend; these only carry requests. ---
+
+const ORDER_TIMEOUT_MS = 30_000;
+
+/** Read-only Mode or Trading Mode, the Account and the guards' settings. */
+export function tradingMode(): Promise<TradingModeInfo> {
+  return client.request("tradingMode");
+}
+
+/** Switches mode. Trading Mode is refused on a locked live Account or without an Order Value Limit. */
+export function setTradingMode(mode: TradingModeName): Promise<TradingModeInfo> {
+  return client.request("setTradingMode", { mode });
+}
+
+/** The guards, then IBKR's What-if Check. Allowed in Read-only Mode: nothing is transmitted. */
+export function reviewOrder(order: OrderRequest | ComboOrderRequest): Promise<OrderReview> {
+  return client.request("reviewOrder", order as Record<string, unknown>, ORDER_TIMEOUT_MS);
+}
+
+/** Transmits a passed review, once, in Trading Mode, within its 60 seconds. */
+export function submitOrder(reviewId: string): Promise<OrderSubmission> {
+  return client.request("submitOrder", { reviewId }, ORDER_TIMEOUT_MS);
+}
+
+/** Asks IBKR to cancel an order this backend placed, by its Order Journal id. Trading Mode only. */
+export function cancelOrder(journalId: string): Promise<OrderSubmission> {
+  return client.request("cancelOrder", { journalId });
+}
+
+/** Every order still working at IBKR, from any client. */
+export function openOrders(): Promise<WorkingOrder[]> {
+  return client.request("openOrders");
+}
+
+/** The Order Journal, newest first. */
+export function orderJournal(max = 50): Promise<JournalEntry[]> {
+  return client.request("orderJournal", { max });
+}
+
+/**
+ * Calls `listener` for each pushed order event of this name. Events arrive only while the
+ * connection is open, so make any request first. Returns a function that stops listening.
+ */
+export function onOrderEvent<K extends keyof OrderEvents>(name: K, listener: (data: OrderEvents[K]) => void): () => void {
+  const set = client.listeners.get(name) ?? new Set();
+  const wrapped = (data: unknown) => listener(data as OrderEvents[K]);
+  set.add(wrapped);
+  client.listeners.set(name, set);
+  return () => set.delete(wrapped);
 }

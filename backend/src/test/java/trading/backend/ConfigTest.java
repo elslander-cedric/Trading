@@ -3,6 +3,7 @@ package trading.backend;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -10,7 +11,8 @@ class ConfigTest {
 
     @Test
     void defaultsToIbGatewaysLivePortOnThisMac() {
-        assertEquals(new Config("127.0.0.1", 4001, 1, "127.0.0.1", 4100), Config.fromEnv(Map.of()));
+        assertEquals(new Config("127.0.0.1", 4001, 1, "127.0.0.1", 4100, Path.of("/Users/me/Library/Application Support/Trading App")),
+                Config.fromEnv(Map.of("HOME", "/Users/me")));
     }
 
     @Test
@@ -19,6 +21,7 @@ class ConfigTest {
         assertEquals(4002, c.ibPort());
         assertEquals(7, c.ibClientId());
         assertEquals(4200, c.port());
+        assertEquals(Path.of("/tmp/trading"), Config.fromEnv(Map.of("TRADING_DATA_DIR", "/tmp/trading")).dataDir());
     }
 
     @Test

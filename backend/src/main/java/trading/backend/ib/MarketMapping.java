@@ -48,6 +48,13 @@ public final class MarketMapping {
     /** What the scanner offers: instrument types, location codes and scan codes. */
     public record ScannerParameters(List<String> instruments, List<String> locations, List<String> scanTypes) {}
 
+    /** The middle of bid and ask, else the last price, else the close. Null when there is none. */
+    static Double midpoint(Quote q) {
+        if (q.bid() != null && q.ask() != null && q.bid() > 0 && q.ask() > 0) return (q.bid() + q.ask()) / 2;
+        if (q.last() != null && q.last() > 0) return q.last();
+        return q.close() != null && q.close() > 0 ? q.close() : null;
+    }
+
     static Instrument instrumentOf(ContractDetails d) {
         var c = d.contract();
         String exchange = blankToNull(c.primaryExch()) != null ? c.primaryExch() : c.exchange();

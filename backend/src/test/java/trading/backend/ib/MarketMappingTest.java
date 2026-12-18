@@ -106,4 +106,12 @@ class MarketMappingTest {
         assertThrows(IllegalStateException.class,
                 () -> MarketMapping.parseScannerParameters("<!DOCTYPE x [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><x>&e;</x>"));
     }
+
+    @Test
+    void anExchangeRateIsTheMidpointElseTheLastElseTheClose() {
+        assertEquals(1.17, MarketMapping.midpoint(new MarketMapping.Quote(0, 1.2, 1.1, 1.16, 1.18, "live")), 1e-9);
+        assertEquals(1.2, MarketMapping.midpoint(new MarketMapping.Quote(0, 1.2, 1.1, null, 1.18, "live")));
+        assertEquals(1.1, MarketMapping.midpoint(new MarketMapping.Quote(0, null, 1.1, -1.0, null, "frozen")));
+        assertEquals(null, MarketMapping.midpoint(new MarketMapping.Quote(0, null, null, null, null, null)));
+    }
 }
