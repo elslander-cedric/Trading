@@ -50,6 +50,11 @@ describe("parseFlexReply", () => {
     expect(parseFlexReply(report).kind).toBe("report");
   });
 
+  it("reads the Account the report is for", () => {
+    const r = parseFlexReply(report);
+    expect(r.kind === "report" && r.accountId).toBe("U1");
+  });
+
   it("rejects anything else", () => {
     expect(() => parseFlexReply("<html>nope</html>")).toThrow(/Flex/);
   });
