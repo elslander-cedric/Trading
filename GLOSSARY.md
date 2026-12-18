@@ -180,6 +180,10 @@ _Avoid_: Trade (for a single execution), round trip, lot
 A single fill reported by the broker. Several Executions make up a Closed Trade.
 _Avoid_: Trade, fill
 
+**Cash Movement**:
+A Flex Cash Transaction: a deposit, withdrawal, dividend, withholding tax, interest or fee, in its own currency. Trades and their commissions are not Cash Movements.
+_Avoid_: Cash flow, transfer, payment
+
 **Trade Return**:
 A Closed Trade's realized P&L, net of commissions, as a percentage of: the amount paid to open (Stocks, ETFs), the premium paid (bought Options), the premium received (sold single-Leg Options) or the Max Loss at opening (Defined Risk Combos).
 _Avoid_: ROI, yield

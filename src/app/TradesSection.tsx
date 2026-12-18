@@ -5,6 +5,7 @@ import { loadHistoryDays } from "@/lib/history/load-history";
 import { listIdeas } from "@/lib/ideas/store";
 import { closedTrades, type ClosedTrade } from "@/lib/trades/closed-trades";
 import { ideaLinks, ideasOf } from "@/lib/trades/idea-links";
+import { ExportSection } from "./ExportSection";
 
 /** Trades tab: Closed Trades from the Flex history. */
 export async function TradesSection() {
@@ -40,6 +41,9 @@ export async function TradesSection() {
         baseCurrency="EUR"
         ideas={ideas}
       />
+      <div className="mt-6">
+        <ExportSection kinds={["executions", "cash-movements"]} />
+      </div>
     </section>
   );
 }

@@ -68,3 +68,7 @@ The comparison by Instrument Type and the Trades tab need more than year to date
 - **Trades** has `fifoPnlRealized`, `mtmPnl`, `openCloseIndicator` (O/C), `notes` and `ibCommission`.
 - Both sections have `subCategory="ETF"` for ETFs, so Flex tells ETFs from Stocks without `/trsrv/secdef`.
 - **Change in NAV** moves on days without positions (FX on non-EUR cash), which is what the Other line captures.
+
+## 5. CSV export
+
+The CSV downloads (Trades and Income tabs) need nothing more than step 4: Executions come from **Trades**, Cash Movements from **Cash Transactions** with all types ticked. The Cash Movements' Description column is Flex's `description` field, which "all fields" includes. Years cached before the export existed were stored without it, so their Description stays empty; delete `.cache/flex/<year>.json` to fetch a year again with it.

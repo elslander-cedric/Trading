@@ -16,7 +16,7 @@ const FIELDS = {
     "tradeID", "ibOrderID", "ibExecID", "transactionType", "levelOfDetail", "tradeDate", "dateTime", "buySell", "quantity",
     "tradePrice", "closePrice", "mtmPnl", "fifoPnlRealized", "ibCommission", "ibCommissionCurrency", "openCloseIndicator", "notes",
   ],
-  cashTransactions: [...INSTRUMENT, "type", "amount", "dateTime"],
+  cashTransactions: [...INSTRUMENT, "type", "amount", "dateTime", "description"],
 };
 
 function pick(row: Attrs, keys: string[]): Attrs {

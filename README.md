@@ -88,6 +88,15 @@ The backend can place limit orders, behind the hard guards of ADR 0002, all enfo
 
 IB Gateway's "Read-Only API" setting must be off for the Paper Account's login, or IBKR refuses even a What-if Check (error 321). Keep it on for the live login.
 
+## CSV export
+
+The Trades tab downloads the Executions and the Cash Movements of a year, this year to date or any date range, as CSV; the Income tab downloads the Cash Movements. The files come from the same Flex history as the Trades tab, through `/export/executions` and `/export/cash-movements` (`?year=2024` or `?from=2024-01-01&to=2024-06-30`, and `&format=`).
+
+- **Excel (Belgium)**, the default: `;` between fields, a decimal comma, and a UTF-8 byte order mark. That is what Excel expects on a Belgian (nl-BE or fr-BE) system, so the file opens by double-click with numbers as numbers and `€` intact. No `sep=;` line: with it, Excel ignores the byte order mark.
+- **Standard CSV**: `,` and a decimal point, without the mark, for Google Sheets, Numbers or scripts.
+
+Dates are ISO (YYYY-MM-DD), which Excel reads as dates in any locale. Amounts are Flex's own, in each row's currency, with a Base Currency column at that day's rate. Realized P&L is IBKR's FIFO figure for each Execution (`fifoPnlRealized`), not the Closed Trade P&L of the Trades tab. Executions in cash (`CASH`, currency conversions) have no Instrument Type. While earlier years are still being fetched from IBKR, a download that needs them says so instead.
+
 ## Data
 
 Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. The Order Journal and the order settings live in the same folder (`order-journal/`, `orders.properties`). Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.
