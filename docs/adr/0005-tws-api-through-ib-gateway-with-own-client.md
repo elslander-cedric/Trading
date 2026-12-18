@@ -19,6 +19,7 @@ A Java service in `backend/` connects to IB Gateway with IBKR's official Java cl
 - PortfolioAnalyst (`/pa/performance`, `/pa/allocation`) has no TWS API equivalent. Time-weighted and Money-weighted Return come from the Flex history plus the live account value, and are checked against PortfolioAnalyst before the switch. Allocation shows Instrument Type, sector and currency. Region and country are dropped, because the TWS API gives no company country.
 - The daily login moves from the browser to IB Gateway's own window, still with 2FA.
 - Stage 2 (orders) and stage 3 (automation) build on this connection.
+- Account and Positions (2026-12-18) come from subscriptions the backend keeps open: `reqAccountUpdates` (the only request that gives Positions with market value, average cost and unrealized P&L; `reqPositions` gives only quantity and cost), `reqPnL` and `reqPnLSingle` for Daily P&L, streaming `reqMktData` per Position for Option Greeks and whether the market is closed, and `reqContractDetails` once per Stock to tell ETFs apart by stock type. Market data type 4 ("delayed-frozen") is requested, so the app gets live data where the Account has a subscription and delayed data otherwise, never paid snapshots. IBKR does not document the currency of `reqPnLSingle`; the backend places it by comparing its value with the Position's market value and leaves Daily P&L empty if neither currency fits.
 
 ## Considered Options
 

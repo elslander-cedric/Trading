@@ -7,6 +7,7 @@ import {
   type RawPosition,
   type RawSnapshot,
 } from "../ibkr/types";
+import type { MarketDataKind } from "../backend/portfolio";
 
 /** Pure translation from gateway responses into the Portfolio the app shows. */
 
@@ -45,6 +46,10 @@ export type Position = {
   dailyPnl: number | null;
   baseDailyPnl: number | null;
   option?: OptionDetails;
+  /** From IB Gateway only: the kind of market data behind the Greeks and market state. */
+  marketData?: MarketDataKind | null;
+  /** From IB Gateway only: IBKR's reason when there is no market data. */
+  marketDataNote?: string | null;
 };
 
 export type CashBalance = {
@@ -78,6 +83,8 @@ export type Portfolio = {
   cash: CashBalance[];
   positions: Position[];
   openOrders: OpenOrder[];
+  /** From IB Gateway only: true when IBKR did not list open orders in time, so the list is empty but unknown. */
+  openOrdersUnknown?: boolean;
 };
 
 export type PortfolioInput = {
@@ -108,7 +115,7 @@ export function daysToExpiry(expiry: string, now: Date): number {
   return Math.round((expiryUtc - todayUtc) / 86_400_000);
 }
 
-function toIsoDate(expiry: string): string {
+export function toIsoDate(expiry: string): string {
   return `${expiry.slice(0, 4)}-${expiry.slice(4, 6)}-${expiry.slice(6, 8)}`;
 }
 

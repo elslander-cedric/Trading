@@ -1,4 +1,5 @@
 import "server-only";
+import type { BackendPortfolio } from "./portfolio";
 import type { BackendStatus, IbStatus } from "./status";
 
 /**
@@ -113,4 +114,9 @@ export async function backendStatus(): Promise<BackendStatus> {
     if (error instanceof BackendDownError) return { backend: "down", reason: error.message };
     return { backend: "down", reason: error instanceof Error ? error.message : String(error) };
   }
+}
+
+/** The Account's totals, cash, Positions and open orders from IB Gateway. Throws when it can't. */
+export function backendPortfolio(): Promise<BackendPortfolio> {
+  return client.request<BackendPortfolio>("portfolio");
 }
