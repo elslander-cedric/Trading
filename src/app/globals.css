@@ -39,3 +39,13 @@ body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
+
+/* Print in dark ink on white, whatever the screen's color scheme (the Year Statement is printable). */
+@media print {
+  :root {
+    --background: #ffffff;
+    --foreground: #000000;
+    --text-secondary: #333333;
+    --grid: #cccccc;
+  }
+}

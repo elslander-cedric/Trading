@@ -19,6 +19,8 @@ export type FlexDay = {
   priorPeriodPositions: Attrs[];
   trades: Attrs[];
   cashTransactions: Attrs[];
+  /** The Transaction Fees section (XML TransactionTax), when the query includes it. */
+  transactionTaxes?: Attrs[];
   /** Base Currency per unit of each currency, on that day. */
   conversionRates: Record<string, number>;
 };
@@ -57,7 +59,7 @@ const parser = new XMLParser({
   attributeNamePrefix: "",
   parseAttributeValue: false,
   parseTagValue: false,
-  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate"].includes(name),
+  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate", "TransactionTax"].includes(name),
 });
 
 type RawStatement = {
@@ -68,6 +70,7 @@ type RawStatement = {
   PriorPeriodPositions?: { PriorPeriodPosition?: Attrs[] };
   Trades?: { Trade?: Attrs[] };
   CashTransactions?: { CashTransaction?: Attrs[] };
+  TransactionTaxes?: { TransactionTax?: Attrs[] };
   ConversionRates?: { ConversionRate?: Attrs[] };
 };
 
@@ -81,6 +84,7 @@ function toDay(s: RawStatement): FlexDay {
     priorPeriodPositions: s.PriorPeriodPositions?.PriorPeriodPosition ?? [],
     trades: s.Trades?.Trade ?? [],
     cashTransactions: (s.CashTransactions?.CashTransaction ?? []).filter(isDetail),
+    ...(s.TransactionTaxes ? { transactionTaxes: (s.TransactionTaxes.TransactionTax ?? []).filter(isDetail) } : {}),
     conversionRates: Object.fromEntries(
       (s.ConversionRates?.ConversionRate ?? []).map((r) => [r.fromCurrency ?? "", Number(r.rate)]),
     ),

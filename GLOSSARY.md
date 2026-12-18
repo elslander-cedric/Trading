@@ -170,6 +170,24 @@ _Avoid_: Return (it is an amount, not a percentage), performance
 The part of the Account's change in Net Liquidation Value, after deposits and withdrawals, that belongs to no Instrument Type: interest, account fees and currency results, both on cash and on Positions held in other currencies. The Instrument Types plus Other add up to the whole.
 _Avoid_: Rest, unallocated, cash P&L
 
+## Tax
+
+**Year Statement**:
+One calendar year's dividends (gross, by country of the payer), withholding tax (foreign and Belgian), interest received and paid, transaction taxes (TOB) and realized P&L by Instrument Type, as IBKR's Flex reports them, each with its Flex source. Gathered for the user's own tax return; it is not tax advice and decides nothing about what to declare. Cash counts in the year it was paid, trades in the year they were made.
+_Avoid_: Tax report, tax certificate, fiscal statement
+
+**Withholding Tax**:
+Tax kept back from a dividend or interest payment before it reaches the Account. Foreign when another country kept it (e.g. US tax on a US dividend); Belgian (roerende voorheffing) when the country is BE.
+_Avoid_: Source tax, dividend tax
+
+**Payment in Lieu**:
+A payment made instead of a dividend, for a CFD or a lent or shorted share. IBKR reports it apart from dividends, and the Year Statement keeps it apart.
+_Avoid_: Substitute dividend, dividend (on its own)
+
+**TOB**:
+The Belgian tax on stock exchange transactions (taks op beursverrichtingen, beurstaks). LYNX withholds it at source on each trade.
+_Avoid_: Stamp duty, transaction fee
+
 ## Trades
 
 **Closed Trade**:

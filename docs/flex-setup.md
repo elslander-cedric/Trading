@@ -68,3 +68,17 @@ The comparison by Instrument Type and the Trades tab need more than year to date
 - **Trades** has `fifoPnlRealized`, `mtmPnl`, `openCloseIndicator` (O/C), `notes` and `ibCommission`.
 - Both sections have `subCategory="ETF"` for ETFs, so Flex tells ETFs from Stocks without `/trsrv/secdef`.
 - **Change in NAV** moves on days without positions (FX on non-EUR cash), which is what the Other line captures.
+
+## 5. Extend the query for Year Statements
+
+The Year Statements on the Income tab read Cash Transactions and Trades, which the query already has, plus one more section for naming the TOB.
+
+1. In **Flex Queries**, edit `trading-app-ytd`.
+2. Under **Sections**, add **Transaction Fees** with **all fields**. The app reads `taxDescription`, `taxAmount`, `currency`, `fxRateToBase` and `date`. In the XML it is `<TransactionTaxes>` with one `<TransactionTax>` per row. Without it the statement still shows the trades' total `taxes`, but cannot tell the TOB from other countries' transaction taxes.
+3. Check that **Cash Transactions** still has **all fields**, so `description` and `issuerCountryCode` come in: the dividends' country of the payer and the withholding's country (IBKR ends the description with e.g. "- US Tax") come from them.
+4. Check that **Trades** has the **Taxes** field (`taxes`).
+5. Save. The Query ID stays the same.
+
+The cached past years (`.cache/flex/`) did not keep these fields, so the cache version went up and the app fetches the four past years again, once, in the background (about two minutes). Until then they show as "Fetching earlier years" on the Performance, Trades and Income tabs.
+
+**Not yet checked on a real report:** the Transaction Fees section's element and field names are from IBKR's Flex reference; the cached reports of 2022 to 2025 were saved without that section, `taxes`, `description` and `issuerCountryCode`.
