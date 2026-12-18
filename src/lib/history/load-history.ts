@@ -13,8 +13,11 @@ import { dayTypePnl, type DayTypePnl } from "./type-pnl";
  */
 
 const CACHE_DIR = path.join(process.cwd(), ".cache", "flex");
-/** Bump when the cached shape changes, so old files are fetched again. */
-const CACHE_VERSION = 1;
+/**
+ * Bump when the cached shape changes, so old files are fetched again. An older file is still
+ * shown until its year has been fetched again. 2: trades keep `taxes`, and Commission Details.
+ */
+const CACHE_VERSION = 2;
 /** IBKR serves the four previous calendar years plus the current one. */
 const YEARS_BACK = 4;
 /** Each fetch makes several requests; pausing keeps the backfill within 10 requests per minute. */
@@ -43,10 +46,11 @@ const store = globalThis as {
 
 const fileOf = (year: number) => path.join(CACHE_DIR, `${year}.json`);
 
-async function readYear(year: number): Promise<FlexDay[] | null> {
+/** A cached year, and whether it is in the current shape; null when there is none. */
+async function readYear(year: number): Promise<{ days: FlexDay[]; current: boolean } | null> {
   try {
     const file = JSON.parse(await readFile(fileOf(year), "utf8")) as YearFile;
-    return file.version === CACHE_VERSION ? file.days : null;
+    return { days: file.days, current: file.version === CACHE_VERSION };
   } catch {
     return null;
   }
@@ -124,10 +128,12 @@ export async function loadHistoryDays(): Promise<HistoryDaysResult> {
   const years = Array.from({ length: YEARS_BACK }, (_, i) => thisYear - 1 - i); // newest first
   const cached = await Promise.all(years.map(readYear));
   const missing = years.filter((_, i) => cached[i] === null);
-  if (missing.length > 0) startBackfill(missing, oldest);
+  // Older files with days are fetched again in the background, and shown until then.
+  const outdated = years.filter((_, i) => cached[i] !== null && !cached[i]!.current && cached[i]!.days.length > 0);
+  if (missing.length + outdated.length > 0) startBackfill([...missing, ...outdated].sort((a, b) => b - a), oldest);
 
   const pastDays = cached
-    .filter((d): d is FlexDay[] => d !== null)
+    .flatMap((c) => (c === null ? [] : [c.days]))
     .reverse()
     .flat();
   return {
