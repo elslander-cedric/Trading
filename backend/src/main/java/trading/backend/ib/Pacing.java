@@ -9,7 +9,8 @@ import java.util.function.Supplier;
 /**
  * IBKR's pacing limits, kept on this side so IB Gateway never has to refuse a request.
  * A {@link Window} allows at most so many starts per period; a {@link Lane} runs its
- * requests one after the other, each waiting for a slot in its window.
+ * requests one after the other, each waiting for a slot in its window. A {@link Gate} caps
+ * how many requests are open at once, such as snapshots holding a market data line.
  */
 final class Pacing {
 
@@ -61,6 +62,55 @@ final class Pacing {
                     .thenCompose(x -> task.get());
             tail = result;
             return result;
+        }
+    }
+
+    /** At most `max` tasks running at once; the rest wait their turn, in order. A failed task frees its place too. */
+    static final class Gate {
+        private final int max;
+        private int running;
+        private final ArrayDeque<Runnable> waiting = new ArrayDeque<>();
+
+        Gate(int max) {
+            this.max = max;
+        }
+
+        <T> CompletableFuture<T> submit(Supplier<CompletableFuture<T>> task) {
+            var result = new CompletableFuture<T>();
+            Runnable start = () -> {
+                CompletableFuture<T> f;
+                try {
+                    f = task.get();
+                } catch (RuntimeException e) {
+                    f = CompletableFuture.failedFuture(e);
+                }
+                f.whenComplete((v, e) -> {
+                    release();
+                    if (e != null) result.completeExceptionally(e);
+                    else result.complete(v);
+                });
+            };
+            boolean now;
+            synchronized (this) {
+                now = running < max;
+                if (now) running++;
+                else waiting.addLast(start);
+            }
+            if (now) start.run();
+            return result;
+        }
+
+        private void release() {
+            Runnable next;
+            synchronized (this) {
+                next = waiting.pollFirst();
+                if (next == null) running--;
+            }
+            if (next != null) next.run();
+        }
+
+        synchronized int running() {
+            return running;
         }
     }
 
