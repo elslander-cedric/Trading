@@ -1,6 +1,7 @@
 package trading.backend.ib;
 
 import com.ib.client.Bar;
+import com.ib.client.CommissionAndFeesReport;
 import com.ib.client.Contract;
 import com.ib.client.ContractDescription;
 import com.ib.client.ContractDetails;
@@ -9,6 +10,7 @@ import com.ib.client.DefaultEWrapper;
 import com.ib.client.EClientSocket;
 import com.ib.client.EJavaSignal;
 import com.ib.client.EReader;
+import com.ib.client.Execution;
 import com.ib.client.NewsProvider;
 import com.ib.client.Order;
 import com.ib.client.OrderState;
@@ -16,6 +18,7 @@ import com.ib.client.TickAttrib;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -23,11 +26,18 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import trading.backend.Config;
+import trading.backend.orders.ContractInfo;
+import trading.backend.orders.OrderBroker;
+import trading.backend.orders.OrderEvents;
+import trading.backend.orders.OrderTicket;
+import trading.backend.orders.WhatIf;
+import trading.backend.orders.WorkingOrder;
 
 /**
  * The one connection to IB Gateway, through IBKR's official Java client. It connects at
  * start, and again every few seconds while IB Gateway is down or logged out, and reports
- * every status change. Requests go through {@link #requests()}, the allow-list.
+ * every status change. Requests go through {@link #requests()} and {@link #marketData()},
+ * the read-only allow-list, and orders through {@link #orders()}, its order part.
  */
 public final class IbConnection {
 
@@ -40,6 +50,7 @@ public final class IbConnection {
     private final EClientSocket client;
     private final IbRequests requests;
     private final IbMarketData marketData;
+    private final IbOrders orders;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         var t = new Thread(r, "ib-connect");
         t.setDaemon(true);
@@ -53,6 +64,7 @@ public final class IbConnection {
         this.client = new EClientSocket(new Wrapper(), signal);
         this.requests = new IbRequests(client);
         this.marketData = new IbMarketData(client);
+        this.orders = new IbOrders(client);
         this.status = ConnectionStatus.initial(config.ibHost(), config.ibPort(), now());
     }
 
@@ -66,6 +78,57 @@ public final class IbConnection {
 
     public IbMarketData marketData() {
         return marketData;
+    }
+
+    /** What the order engine needs: the Account, its contracts and IbOrders' order calls. */
+    public OrderBroker orders() {
+        return new OrderBroker() {
+            @Override
+            public String accountId() {
+                var s = status;
+                return "connected".equals(s.state()) && !s.accounts().isEmpty() ? s.accounts().get(0) : null;
+            }
+
+            @Override
+            public int clientId() {
+                return config.ibClientId();
+            }
+
+            @Override
+            public CompletableFuture<PortfolioSnapshot> account(String accountId) {
+                return requests.account().snapshot(accountId);
+            }
+
+            @Override
+            public CompletableFuture<List<ContractInfo>> contracts(List<Integer> conIds) {
+                return orders.contracts(conIds);
+            }
+
+            @Override
+            public CompletableFuture<List<WorkingOrder>> openOrders() {
+                return orders.openOrders();
+            }
+
+            @Override
+            public CompletableFuture<WhatIf> whatIf(OrderTicket ticket, List<ContractInfo> contracts, String account) {
+                return orders.whatIf(ticket, contracts, account);
+            }
+
+            @Override
+            public int place(OrderTicket ticket, List<ContractInfo> contracts, String account, String orderRef) {
+                return orders.placeOrder(ticket, contracts, account, orderRef);
+            }
+
+            @Override
+            public void cancel(int orderId) {
+                orders.cancelOrder(orderId);
+            }
+
+            @Override
+            public void listen(OrderEvents events) {
+                orders.listen(events);
+            }
+        };
     }
 
     public void start() {
@@ -119,7 +182,8 @@ public final class IbConnection {
 
         @Override
         public void nextValidId(int orderId) {
-            // IBKR sends this once the API session is ready.
+            // IBKR sends this once the API session is ready, and again after reqIds.
+            orders.onNextValidId(orderId);
             update(status.withServerVersion(client.serverVersion()).withState("connected", now(), null));
         }
 
@@ -145,12 +209,14 @@ public final class IbConnection {
         @Override
         public void contractDetails(int reqId, ContractDetails contractDetails) {
             marketData.onContractDetails(reqId, contractDetails);
+            orders.onContractDetails(reqId, contractDetails);
             requests.account().onContractDetails(reqId, contractDetails);
         }
 
         @Override
         public void contractDetailsEnd(int reqId) {
             marketData.onContractDetailsEnd(reqId);
+            orders.onContractDetailsEnd(reqId);
             requests.account().onContractDetailsEnd(reqId);
         }
 
@@ -214,6 +280,7 @@ public final class IbConnection {
         public void connectionClosed() {
             requests.onDisconnected();
             marketData.onDisconnected();
+            orders.onDisconnected();
             update(status.withState("disconnected", now(), "IB Gateway closed the connection."));
         }
 
@@ -222,6 +289,7 @@ public final class IbConnection {
             if (!client.isConnected()) {
                 requests.onDisconnected();
                 marketData.onDisconnected();
+                orders.onDisconnected();
                 update(status.withState("disconnected", now(), "Connection to IB Gateway dropped: " + e.getMessage()));
             } else {
                 log.warn("IB Gateway client error", e);
@@ -241,7 +309,8 @@ public final class IbConnection {
                 case NOT_CONNECTED -> { /* ensureConnected reports this with a clearer message */ }
                 case FARM_STATUS -> log.debug("IB Gateway notice {}: {}", errorCode, errorMsg);
                 case REQUEST_ERROR -> {
-                    if (!requests.account().onError(id, errorCode, errorMsg) && !marketData.onError(id, errorCode, errorMsg)) {
+                    if (!orders.onError(id, errorCode, errorMsg) && !requests.account().onError(id, errorCode, errorMsg)
+                            && !marketData.onError(id, errorCode, errorMsg)) {
                         log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
                         requests.onRequestError(id, errorCode, errorMsg);
                     }
@@ -290,12 +359,32 @@ public final class IbConnection {
 
         @Override
         public void openOrder(int orderId, Contract contract, Order order, OrderState orderState) {
-            requests.account().onOpenOrder(contract, order, orderState.getStatus());
+            orders.onOpenOrder(orderId, contract, order, orderState);
+            if (!order.whatIf()) requests.account().onOpenOrder(contract, order, orderState.getStatus());
         }
 
         @Override
         public void openOrderEnd() {
+            orders.onOpenOrderEnd();
             requests.account().onOpenOrderEnd();
+        }
+
+        // --- Orders (IbOrders) ---
+
+        @Override
+        public void orderStatus(int orderId, String status, Decimal filled, Decimal remaining, double avgFillPrice, long permId,
+                int parentId, double lastFillPrice, int clientId, String whyHeld, double mktCapPrice) {
+            orders.onOrderStatus(orderId, status, filled, remaining, avgFillPrice, permId, lastFillPrice, whyHeld);
+        }
+
+        @Override
+        public void execDetails(int reqId, Contract contract, Execution execution) {
+            orders.onExecution(contract, execution);
+        }
+
+        @Override
+        public void commissionAndFeesReport(CommissionAndFeesReport report) {
+            orders.onCommission(report.execId(), report.commissionAndFees(), report.currency(), report.realizedPNL());
         }
     }
 }
