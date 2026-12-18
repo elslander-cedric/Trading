@@ -47,4 +47,29 @@ class PacingTest {
         assertEquals(true, b.isCompletedExceptionally());
         assertEquals(java.util.List.of("a", "b", "c"), order);
     }
+
+    @Test
+    void aGateKeepsAtMostMaxOpenAndStartsTheNextWhenOneEnds() {
+        var gate = new Pacing.Gate(2);
+        var open = new ArrayList<CompletableFuture<String>>();
+        var results = new ArrayList<CompletableFuture<String>>();
+        for (int i = 0; i < 4; i++) {
+            results.add(gate.submit(() -> {
+                var f = new CompletableFuture<String>();
+                open.add(f);
+                return f;
+            }));
+        }
+        assertEquals(2, open.size());
+        assertEquals(2, gate.running());
+        open.get(0).complete("a");
+        assertEquals("a", results.get(0).join());
+        assertEquals(3, open.size());
+        open.get(1).completeExceptionally(new IllegalStateException("no data"));
+        assertEquals(true, results.get(1).isCompletedExceptionally());
+        assertEquals(4, open.size());
+        open.get(2).complete("c");
+        open.get(3).complete("d");
+        assertEquals(0, gate.running());
+    }
 }

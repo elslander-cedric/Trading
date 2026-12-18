@@ -1,5 +1,14 @@
 import "server-only";
-import type { BackendBar, BackendInstrument, BackendQuote, BackendScan, BackendScanRequest } from "./market";
+import type {
+  BackendBar,
+  BackendInstrument,
+  BackendOptionContract,
+  BackendOptionParameters,
+  BackendOptionQuote,
+  BackendQuote,
+  BackendScan,
+  BackendScanRequest,
+} from "./market";
 import type { BackendPortfolio } from "./portfolio";
 import type { BackendStatus, IbStatus } from "./status";
 
@@ -170,4 +179,24 @@ export function dailyBarsFor(conId: number): Promise<BackendBar[]> {
 /** One run of an IBKR market scan. */
 export function marketScan(request: BackendScanRequest): Promise<BackendScan> {
   return client.request("scan", request, MARKET_TIMEOUT_MS);
+}
+
+// --- The Option Chain: market data only, no orders. ---
+
+/** The most strikes one optionContracts call may ask for. */
+export const MAX_CHAIN_STRIKES = 25;
+
+/** An Underlying's trading classes, expiries and strikes (reqSecDefOptParams). */
+export function optionParameters(underConId: number): Promise<BackendOptionParameters> {
+  return client.request("optionParameters", { underConId }, MARKET_TIMEOUT_MS);
+}
+
+/** The calls and puts of one expiry at these strikes; strikes the expiry lacks are left out. At most 25 strikes. */
+export function optionContracts(underConId: number, tradingClass: string, expiry: string, strikes: number[]): Promise<BackendOptionContract[]> {
+  return client.request("optionContracts", { underConId, tradingClass, expiry, strikes }, MARKET_TIMEOUT_MS);
+}
+
+/** One snapshot per Option with IV and Greeks, real-time when subscribed, else delayed or frozen. At most 50. */
+export function optionSnapshots(conIds: number[]): Promise<BackendOptionQuote[]> {
+  return client.request("optionSnapshots", { conIds }, MARKET_TIMEOUT_MS);
 }

@@ -81,8 +81,24 @@ The most an order's resulting position can lose if the market moves fully agains
 _Avoid_: Risk, worst case
 
 **Defined Risk**:
-The property of an order whose Max Loss is known and finite. The app sends only Defined Risk orders.
+The property of an order whose Max Loss is known and finite. The app sends only Defined Risk orders. In a Combo, every short Leg must be covered: a short call by a long call or by held shares (a Covered Call), a short put by a long put or by cash (a Cash-secured Put). Verticals, iron condors and butterflies cover themselves (ADR 0006).
 _Avoid_: Covered (on its own), safe trade
+
+**Covered Call**:
+A short call covered by shares of the Underlying already held in the Account, a whole multiplier's worth (usually 100) per contract.
+_Avoid_: Buy-write (that buys the shares in the same order), overwriting
+
+**Cash-secured Put**:
+A short put backed by cash in the Option's currency equal to strike × multiplier per contract, enough to buy the shares if assigned.
+_Avoid_: Naked put (that is the uncovered kind the app refuses)
+
+**Breakeven**:
+An Underlying price at expiry at which a Combo neither makes nor loses money, net of the price paid or received.
+_Avoid_: Break-even point, zero line
+
+**Combo Draft**:
+A Combo put together in the Combo builder, with a limit price suggested at the Legs' mid. It is handed to the order ticket and is not an order: the order engine checks it again before any Order Review.
+_Avoid_: Order (for the draft), strategy, ticket
 
 **What-if Check**:
 IBKR's evaluation of an order's margin and commission impact without sending it. Every Order Review includes one.
@@ -105,7 +121,7 @@ The Instrument an Option is written on.
 _Avoid_: Base, stock (when referring to an Option's underlying)
 
 **Option Chain**:
-All listed Options of one Underlying, arranged by expiry and strike.
+All listed Options of one Underlying, arranged by expiry and strike. The Options tab shows one expiry at a time, calls and puts around the Underlying's price, with quote, implied volatility and delta from IBKR.
 _Avoid_: Option table, chain (on its own)
 
 **Watchlist**:
