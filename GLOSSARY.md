@@ -170,6 +170,14 @@ _Avoid_: Return (it is an amount, not a percentage), performance
 The part of the Account's change in Net Liquidation Value, after deposits and withdrawals, that belongs to no Instrument Type: interest, account fees and currency results, both on cash and on Positions held in other currencies. The Instrument Types plus Other add up to the whole.
 _Avoid_: Rest, unallocated, cash P&L
 
+**Costs**:
+What the Account paid in a period, in the Base Currency: commissions, exchange and regulatory fees, transaction taxes, currency conversion commissions, market data and other fees, and interest paid. Refunds lower them. Interest received, the spread on conversions, CFD financing and stock borrow fees are not part of them.
+_Avoid_: Fees (for the whole), charges, expenses
+
+**Traded Value**:
+The value of the trades in a period, quantity × price × multiplier in the Base Currency: a CFD's full exposure, an Option's premium. Currency conversions are not counted. Costs are shown as a share of it.
+_Avoid_: Turnover, volume, notional
+
 ## Trades
 
 **Closed Trade**:

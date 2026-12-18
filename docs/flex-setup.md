@@ -68,3 +68,15 @@ The comparison by Instrument Type and the Trades tab need more than year to date
 - **Trades** has `fifoPnlRealized`, `mtmPnl`, `openCloseIndicator` (O/C), `notes` and `ibCommission`.
 - Both sections have `subCategory="ETF"` for ETFs, so Flex tells ETFs from Stocks without `/trsrv/secdef`.
 - **Change in NAV** moves on days without positions (FX on non-EUR cash), which is what the Other line captures.
+
+## 5. Add Commission Details for the costs summary
+
+The Performance tab's **Costs & charges** reads commissions, transaction taxes and currency conversion costs from **Trades**, and interest paid and other fees from **Cash Transactions** (all types, step 4). IBKR's commission on a trade includes exchange and regulatory fees. To show those separately, add one more section:
+
+1. In **Flex Queries**, edit `trading-app-ytd`.
+2. Under **Sections**, add **Commission Details** and select **all fields**. The app reads `tradeID` and the charge fields: `brokerExecutionCharge`, `brokerClearingCharge`, `thirdPartyExecutionCharge`, `thirdPartyClearingCharge`, `thirdPartyRegulatoryCharge`, `regFINRATradingActivityFee`, `regSection31TransactionFee`, `regOther` and `other`.
+3. Save. The Query ID stays the same.
+
+Without it, the summary still works and says that exchange and regulatory fees are included in commissions. Transaction taxes such as the TOB come from the Trades section's `taxes` field, which "all fields" already includes; they show only when IBKR collected them.
+
+The local cache moved to version 2 to keep `taxes` and Commission Details. Years cached in the older format stay on screen and are fetched again once in the background.
