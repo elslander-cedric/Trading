@@ -1,9 +1,13 @@
 package trading.backend.ib;
 
+import com.ib.client.Bar;
+import com.ib.client.ContractDescription;
+import com.ib.client.ContractDetails;
 import com.ib.client.DefaultEWrapper;
 import com.ib.client.EClientSocket;
 import com.ib.client.EJavaSignal;
 import com.ib.client.EReader;
+import com.ib.client.TickAttrib;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +34,7 @@ public final class IbConnection {
     private final EJavaSignal signal = new EJavaSignal();
     private final EClientSocket client;
     private final IbRequests requests;
+    private final IbMarketData marketData;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         var t = new Thread(r, "ib-connect");
         t.setDaemon(true);
@@ -42,6 +47,7 @@ public final class IbConnection {
         this.onChange = onChange;
         this.client = new EClientSocket(new Wrapper(), signal);
         this.requests = new IbRequests(client);
+        this.marketData = new IbMarketData(client);
         this.status = ConnectionStatus.initial(config.ibHost(), config.ibPort(), now());
     }
 
@@ -51,6 +57,10 @@ public final class IbConnection {
 
     public IbRequests requests() {
         return requests;
+    }
+
+    public IbMarketData marketData() {
+        return marketData;
     }
 
     public void start() {
@@ -119,9 +129,67 @@ public final class IbConnection {
             requests.onCurrentTime(time);
         }
 
+        // Market data for Trade Ideas, handed to IbMarketData.
+
+        @Override
+        public void symbolSamples(int reqId, ContractDescription[] contractDescriptions) {
+            marketData.onSymbolSamples(reqId, contractDescriptions);
+        }
+
+        @Override
+        public void contractDetails(int reqId, ContractDetails contractDetails) {
+            marketData.onContractDetails(reqId, contractDetails);
+        }
+
+        @Override
+        public void contractDetailsEnd(int reqId) {
+            marketData.onContractDetailsEnd(reqId);
+        }
+
+        @Override
+        public void tickPrice(int tickerId, int field, double price, TickAttrib attribs) {
+            marketData.onTickPrice(tickerId, field, price);
+        }
+
+        @Override
+        public void marketDataType(int reqId, int marketDataType) {
+            marketData.onMarketDataType(reqId, marketDataType);
+        }
+
+        @Override
+        public void tickSnapshotEnd(int reqId) {
+            marketData.onTickSnapshotEnd(reqId);
+        }
+
+        @Override
+        public void historicalData(int reqId, Bar bar) {
+            marketData.onHistoricalData(reqId, bar);
+        }
+
+        @Override
+        public void historicalDataEnd(int reqId, String startDateStr, String endDateStr) {
+            marketData.onHistoricalDataEnd(reqId);
+        }
+
+        @Override
+        public void scannerParameters(String xml) {
+            marketData.onScannerParameters(xml);
+        }
+
+        @Override
+        public void scannerData(int reqId, int rank, ContractDetails contractDetails, String distance, String benchmark, String projection, String legsStr) {
+            marketData.onScannerData(reqId, rank, contractDetails);
+        }
+
+        @Override
+        public void scannerDataEnd(int reqId) {
+            marketData.onScannerDataEnd(reqId);
+        }
+
         @Override
         public void connectionClosed() {
             requests.onDisconnected();
+            marketData.onDisconnected();
             update(status.withState("disconnected", now(), "IB Gateway closed the connection."));
         }
 
@@ -129,6 +197,7 @@ public final class IbConnection {
         public void error(Exception e) {
             if (!client.isConnected()) {
                 requests.onDisconnected();
+                marketData.onDisconnected();
                 update(status.withState("disconnected", now(), "Connection to IB Gateway dropped: " + e.getMessage()));
             } else {
                 log.warn("IB Gateway client error", e);
@@ -147,7 +216,9 @@ public final class IbConnection {
                 case CONNECTION_RESTORED -> update(status.withState("connected", now(), errorMsg));
                 case NOT_CONNECTED -> { /* ensureConnected reports this with a clearer message */ }
                 case FARM_STATUS -> log.debug("IB Gateway notice {}: {}", errorCode, errorMsg);
-                case REQUEST_ERROR -> log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
+                case REQUEST_ERROR -> {
+                    if (!marketData.onError(id, errorCode, errorMsg)) log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
+                }
             }
         }
     }
