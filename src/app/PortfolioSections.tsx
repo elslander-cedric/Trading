@@ -1,34 +1,28 @@
 import { connection } from "next/server";
 import { Fragment } from "react";
 import { NewIdeaButton } from "@/components/NewIdeaButton";
-import { gatewayLoginUrl } from "@/lib/ibkr/gateway";
 import { money, num, pct, pnlClass, signedMoney } from "@/lib/format";
 import { marketDataSummary } from "@/lib/portfolio/from-backend";
-import { loadPortfolio } from "@/lib/portfolio/load";
 import { loadPortfolioFromBackend, type BackendPortfolioResult } from "@/lib/portfolio/load-backend";
 import type { Portfolio, Position } from "@/lib/portfolio/model";
 import { splitByType, sumKnown, totals, type Split, type UnderlyingGroup } from "@/lib/portfolio/split";
 
-/** Account status above the tabs: who, when, and a banner when the gateway can't be used. */
+/** Account status above the tabs: who and when, from IB Gateway. The line below it says why when it can't be read. */
 export async function StatusLine({ refreshSeconds }: { refreshSeconds: number }) {
   await connection();
-  const result = await loadPortfolio();
+  const result = await loadPortfolioFromBackend();
 
-  if (result.state === "gateway-down") {
+  if (result.state === "backend-down") {
     return (
-      <Banner tone="error" title="The IBKR gateway is not running">
-        Start it from the project folder with <code>cd gateway &amp;&amp; bin/run.sh root/conf.yaml</code>, then log in.
+      <Banner tone="error" title="The trading backend is not running">
+        Start it, with IB Gateway, from the project folder with <code>scripts/start.sh</code>. The Income tab works without it.
       </Banner>
     );
   }
-  if (result.state === "logged-out") {
+  if (result.state === "unavailable") {
     return (
-      <Banner tone="warn" title="The Gateway Session is not logged in">
-        Log in at{" "}
-        <a className="underline" href={gatewayLoginUrl} target="_blank" rel="noreferrer">
-          {gatewayLoginUrl}
-        </a>{" "}
-        with your LYNX account and approve 2FA. This page picks it up automatically. The Income tab works without it.
+      <Banner tone="warn" title="IB Gateway could not provide the Account">
+        {result.reason.replace(/\.$/, "")}. Check that IB Gateway is running and logged in; the line below shows its state. This page picks it up automatically.
       </Banner>
     );
   }

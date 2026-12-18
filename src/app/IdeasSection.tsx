@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { IdeasPanel, type AccountFacts } from "@/components/IdeasPanel";
 import { dataDir, listIdeas } from "@/lib/ideas/store";
-import { loadPortfolio } from "@/lib/portfolio/load";
+import { loadPortfolioFromBackend } from "@/lib/portfolio/load-backend";
 
 /** Ideas tab: Trade Ideas by state, and the form to make or edit one. */
 export async function IdeasSection() {
@@ -17,16 +17,15 @@ export async function IdeasSection() {
     );
   }
 
-  const result = await loadPortfolio();
+  // The Account from IB Gateway: held quantities, "start from Position" and sizing.
+  const result = await loadPortfolioFromBackend();
   let account: AccountFacts | null = null;
   if (result.state === "ok") {
     const p = result.portfolio;
-    const toBase: Record<string, number> = { [p.baseCurrency]: 1 };
-    for (const c of p.cash) if (c.exchangeRate > 0) toBase[c.currency] = c.exchangeRate;
     account = {
       baseCurrency: p.baseCurrency,
       netLiquidation: p.totals.netLiquidation,
-      toBase,
+      toBase: result.exchangeRates,
       positions: p.positions
         .filter((x) => x.kind === "stock-or-etf" && x.quantity > 0)
         .map((x) => ({ conid: x.conid, symbol: x.symbol, quantity: x.quantity, currency: x.currency, price: x.marketPrice }))

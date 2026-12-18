@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { BackendDownError, contractDetails } from "@/lib/backend/client";
-import { GatewaySessionError, GatewayUnreachableError } from "@/lib/ibkr/gateway";
 import { toInstruments } from "@/lib/ideas/instruments";
 import { SCAN_MARKETS } from "@/lib/ideas/checklist";
 import { dailyBars, gatherChecklist, quotes, type Checklist } from "@/lib/ideas/gather";
@@ -24,14 +23,13 @@ import {
 } from "@/lib/ideas/model";
 import { searchInstruments } from "@/lib/ideas/search";
 import { getIdea, saveIdea } from "@/lib/ideas/store";
-import { loadPortfolio } from "@/lib/portfolio/load";
+import { loadPortfolioFromBackend } from "@/lib/portfolio/load-backend";
 
 /**
  * Server Actions for Trade Ideas. They can be reached by any POST to the app, so
  * every input is checked here, and the Instrument is always looked up again on the
  * server rather than taken from the browser. None of them sends anything to the broker.
- * Market data comes from IB Gateway through the backend (ADR 0005); the held quantity
- * still comes from the Client Portal gateway until the Portfolio tab moves.
+ * Market data and the held quantity come from IB Gateway through the backend (ADR 0005).
  */
 
 export type SearchResult =
@@ -184,7 +182,7 @@ async function lookUpInstrument(conid: number): Promise<IdeaInstrument | null> {
 
 /** The held quantity, or null when the Account can't be read. */
 async function contextFor(conid: number): Promise<IdeaContext> {
-  const result = await loadPortfolio();
+  const result = await loadPortfolioFromBackend();
   if (result.state !== "ok") return { heldQuantity: null };
   const position = result.portfolio.positions.find((p) => p.conid === conid);
   return { heldQuantity: position?.quantity ?? 0 };
@@ -220,7 +218,5 @@ function searchFailure(error: unknown): SearchResult {
 function failure(error: unknown): { ok: false; message: string } {
   if (error instanceof IdeaRuleError) return { ok: false, message: error.message };
   if (error instanceof BackendDownError) return { ok: false, message: "The trading backend is not running. Start it with scripts/start.sh." };
-  if (error instanceof GatewaySessionError) return { ok: false, message: "The Gateway Session is not logged in." };
-  if (error instanceof GatewayUnreachableError) return { ok: false, message: "The IBKR gateway is not running." };
   return { ok: false, message: error instanceof Error ? error.message : String(error) };
 }

@@ -7,6 +7,8 @@ export type BackendPortfolioView = {
   portfolio: Portfolio;
   /** conid → IBKR's stock type ("ETF", "COMMON", ...), for splitByType. */
   stockTypes: Map<number, string>;
+  /** Base Currency per unit of each currency the Account uses, the Base Currency included. */
+  exchangeRates: Record<string, number>;
 };
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -106,7 +108,7 @@ export function buildPortfolioFromBackend(raw: BackendPortfolio, now: Date): Bac
   const stockTypes = new Map(
     raw.positions.filter((p) => p.secType === "STK").map((p) => [p.conid, p.stockType ?? "UNKNOWN"] as const),
   );
-  return { portfolio, stockTypes };
+  return { portfolio, stockTypes, exchangeRates: { ...raw.exchangeRates, [portfolio.baseCurrency]: 1 } };
 }
 
 /** One sentence on the market data behind the Positions, or null when it is all live. */

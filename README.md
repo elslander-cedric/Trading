@@ -41,13 +41,15 @@ To run it by hand:
 cd backend && ./gradlew installDist && build/install/trading-backend/bin/trading-backend
 ```
 
-The Overview totals and the Positions tab already load from IB Gateway through the backend; the other tabs still use the Client Portal gateway until they move. Without a market data subscription IBKR sends delayed data, so Option Greeks can be about 15 minutes old; the Positions tab says so.
+The Account status line, the Overview totals, the Positions, Ideas and Rebalance tabs and the Performance chart's benchmarks load from IB Gateway through the backend. Only Performance and Allocation (PortfolioAnalyst) still use the Client Portal gateway until they move; when it is logged out, only those two say so. Without a market data subscription IBKR sends delayed data, so Option Greeks can be about 15 minutes old; the Positions tab says so.
 
 Backend tests: `cd backend && ./gradlew test`.
 
 What has moved so far:
 
-- **Ideas tab:** symbol search, prices, daily bars, the Research Checklist's market data and the Screener come from IB Gateway through the backend. The held quantity and "start from a Position" still use the Client Portal gateway until the Portfolio tab moves. The next-earnings date is shown as "Not available": IB Gateway has no free source for it (ADR 0005).
+- **Ideas tab:** symbol search, prices, daily bars, the Research Checklist's market data and the Screener come from IB Gateway through the backend. So do the held quantity, "start from a Position" and the exchange rates for sizing. The next-earnings date is shown as "Not available": IB Gateway has no free source for it (ADR 0005).
+- **Rebalance tab:** Positions, cash and whether a holding is an ETF or a Stock come from IB Gateway. Right after the backend starts, IBKR may not have said yet whether a holding is an ETF; until then it counts as a Stock.
+- **Account status:** the line above the tabs names the Account IB Gateway is logged in to. On the paper login that is the Paper Account, not the live one.
 - **Prices on IB Gateway** are real-time where the account has a market data subscription, and otherwise delayed (about 15 minutes) or, with the market shut, the last close. The checklist and Screener say which. Without a real-time subscription, IBKR also warns that the scanner's ranking is not exact; the Screener says so. The app buys no data (ADR 0004).
 - **Pacing:** the backend keeps IBKR's limits (one search and one scan a second, history one at a time and at most 60 per ten minutes, 40 messages a second), so a busy moment makes a request wait rather than fail.
 
