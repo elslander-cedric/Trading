@@ -10,6 +10,9 @@ const contract = (over: Partial<BackendInstrument>): BackendInstrument => ({
   exchange: "AEB",
   currency: "EUR",
   stockType: "COMMON",
+  industry: "Technology",
+  category: "Semiconductors",
+  underConId: null,
   ...over,
 });
 

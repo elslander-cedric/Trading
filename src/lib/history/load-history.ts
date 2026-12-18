@@ -105,6 +105,8 @@ export type HistoryDaysResult =
       state: "ok";
       /** Every day of the history, oldest first. */
       days: FlexDay[];
+      /** The Account the Flex reports are for, from the current year's report. */
+      accountId: string | null;
       fetchedAt: Date;
       stale: boolean;
       backfill: { pending: number[]; error: string | null };
@@ -131,6 +133,7 @@ export async function loadHistoryDays(): Promise<HistoryDaysResult> {
   return {
     state: "ok",
     days: [...pastDays, ...current.report.days],
+    accountId: current.report.accountId,
     fetchedAt: current.fetchedAt,
     stale: current.stale,
     backfill: { pending: missing, error: store.__historyBackfillError?.message ?? null },

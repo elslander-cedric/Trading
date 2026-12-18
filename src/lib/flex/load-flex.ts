@@ -20,7 +20,7 @@ const PENDING_BACKOFF_MS = 60 * 1000;
 /** Codes IBKR documents as "try again shortly". */
 const RETRYABLE = new Set([1001, 1004, 1005, 1006, 1007, 1008, 1009, 1019, 1021]);
 
-export type FlexReport = { statement: FlexStatement; days: FlexDay[] };
+export type FlexReport = { statement: FlexStatement; days: FlexDay[]; accountId: string | null };
 
 export type CurrentYearResult =
   | { state: "ok"; report: FlexReport; fetchedAt: Date; stale: boolean }
@@ -90,7 +90,7 @@ export async function fetchFlexReport(range?: { from: string; to: string }): Pro
   for (let attempt = 0; attempt < MAX_POLLS; attempt++) {
     await sleep(POLL_DELAY_MS);
     const reply = parseFlexReply(await call("GetStatement", token, { q: sent.referenceCode }));
-    if (reply.kind === "report") return { statement: reply.statement, days: reply.days };
+    if (reply.kind === "report") return { statement: reply.statement, days: reply.days, accountId: reply.accountId };
     if (reply.kind === "error" && !RETRYABLE.has(reply.code)) {
       throw new FlexError(`IBKR error ${reply.code}: ${reply.message}`, reply.code);
     }

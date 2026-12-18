@@ -19,8 +19,13 @@ public final class MarketMapping {
 
     private MarketMapping() {}
 
-    /** A listed contract. `stockType` is "ETF" for ETFs, "COMMON", "ADR", "REIT" and so on for Stocks. */
-    public record Instrument(int conId, String symbol, String name, String secType, String exchange, String currency, String stockType) {}
+    /**
+     * A listed contract. `stockType` is "ETF" for ETFs, "COMMON", "ADR", "REIT" and so on for Stocks.
+     * `industry` and `category` are IBKR's classification, such as "Technology" and "Semiconductors";
+     * null when IBKR gives none, as for ETFs and CFDs. `underConId` is the Underlying of an Option or CFD.
+     */
+    public record Instrument(int conId, String symbol, String name, String secType, String exchange, String currency, String stockType,
+            String industry, String category, Integer underConId) {}
 
     /**
      * One market data snapshot. Prices are null when IBKR sent none. `close` is the previous
@@ -47,7 +52,8 @@ public final class MarketMapping {
         var c = d.contract();
         String exchange = blankToNull(c.primaryExch()) != null ? c.primaryExch() : c.exchange();
         String name = blankToNull(d.longName()) != null ? d.longName() : c.symbol();
-        return new Instrument(c.conid(), c.symbol(), name, c.getSecType(), exchange, c.currency(), blankToNull(d.stockType()));
+        return new Instrument(c.conid(), c.symbol(), name, c.getSecType(), exchange, c.currency(), blankToNull(d.stockType()),
+                blankToNull(d.industry()), blankToNull(d.category()), d.underConid() > 0 ? d.underConid() : null);
     }
 
     /** IBKR's market data types: 1 real-time, 2 frozen, 3 delayed, 4 delayed and frozen. */

@@ -62,7 +62,26 @@ class MarketMappingTest {
         d.contract(c);
         d.longName("ASML HOLDING NV");
         d.stockType("COMMON");
-        assertEquals(new MarketMapping.Instrument(117902840, "ASML", "ASML HOLDING NV", "STK", "AEB", "EUR", "COMMON"), MarketMapping.instrumentOf(d));
+        d.industry("Technology");
+        d.category("Semiconductors");
+        assertEquals(new MarketMapping.Instrument(117902840, "ASML", "ASML HOLDING NV", "STK", "AEB", "EUR", "COMMON", "Technology", "Semiconductors", null),
+                MarketMapping.instrumentOf(d));
+    }
+
+    @Test
+    void givesTheUnderlyingOfACfd() {
+        var c = new Contract();
+        c.conid(120549668);
+        c.symbol("NVDA");
+        c.secType("CFD");
+        c.exchange("SMART");
+        c.currency("USD");
+        var d = new ContractDetails();
+        d.contract(c);
+        d.underConid(4815747);
+        var instrument = MarketMapping.instrumentOf(d);
+        assertEquals(4815747, instrument.underConId());
+        assertNull(instrument.industry());
     }
 
     @Test

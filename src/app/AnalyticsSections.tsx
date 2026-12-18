@@ -7,53 +7,85 @@ import { cumulativeOnDates } from "@/lib/benchmark/benchmark";
 import { loadBenchmarks } from "@/lib/benchmark/load";
 import { loadYearToDate } from "@/lib/flex/load-flex";
 import { deepestFall, drawdowns } from "@/lib/risk/drawdown";
-import { loadAllocation, loadPerformance, type Analytic } from "@/lib/portfolio/load-analytics";
+import { loadAllocation, loadPerformance, type LiveValue } from "@/lib/portfolio/load-analytics";
 
 const monthLabel = (ym: string) =>
   new Date(`${ym}-01T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", month: "short", year: "2-digit" });
 
-function Freshness({ data }: { data: Exclude<Analytic<unknown>, "offline" | null> }) {
-  return (
-    <span className="text-sm font-normal opacity-50">
-      from IBKR PortfolioAnalyst · {data.fetchedAt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
-      {data.stale && " · refresh failed, showing last copy"}
-    </span>
-  );
-}
+const box = "rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60";
 
-function Unavailable({ what }: { what: string }) {
-  return (
-    <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">
-      {what} is not available right now. IBKR allows this request once every 15 minutes; it will appear on a later refresh.
-    </p>
-  );
+/** Why today's live value is or isn't part of the returns. Null when there is nothing to say. */
+function LiveNote({ live }: { live: LiveValue }) {
+  switch (live.state) {
+    case "added":
+    case "not-needed":
+      return null;
+    case "other-account":
+      return (
+        <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="font-semibold">IB Gateway is logged in to another account</p>
+          <p className="mt-1">
+            The history is the Flex report of {live.flexAccountId}; IB Gateway is logged in to {live.gatewayAccountId}. Today&apos;s
+            value is not added, so the returns end at the last Flex day. Log IB Gateway in to {live.flexAccountId} to include today.
+          </p>
+        </div>
+      );
+    case "unknown-account":
+      return <p className="mb-4 text-xs opacity-60">The Flex report names no account, so today&apos;s value from IB Gateway is not added.</p>;
+    case "unavailable":
+      return <p className="mb-4 text-xs opacity-60">Today&apos;s value is not added ({live.reason}); the returns end at the last Flex day.</p>;
+  }
 }
 
 export async function PerformanceSection() {
   await connection();
-  const data = await loadPerformance();
-  if (data === "offline") return <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">Needs the Gateway Session. See the banner above.</p>;
-  if (data === null) return <Unavailable what="Performance" />;
-  const perf = data.value;
-  if (perf === null) return null;
+  const result = await loadPerformance();
+  if (result.state === "not-configured") return <p className={box}>Set up Flex (docs/flex-setup.md) to see the Account&apos;s returns.</p>;
+  if (result.state === "error") return <p className={box}>The history is not available: {result.message}</p>;
+  const perf = result.performance;
+  const { pending, error } = result.backfill;
+  const backfillNote =
+    pending.length > 0 &&
+    (error
+      ? `Fetching earlier years failed (${error}); it will be retried.`
+      : `Fetching earlier years from IBKR (${pending.join(", ")}); the period fills in when they are ready.`);
+  if (perf === null) return <p className={box}>The Flex history has no day in the last 12 months yet. {backfillNote}</p>;
 
   const benchmarks = await loadBenchmarks();
   const dates = perf.points.map((p) => p.date);
-  const methodName = perf.method === "TWR" ? "time-weighted" : perf.method === "MWR" ? "money-weighted" : perf.method;
+  const accountReturns = perf.points.map((p) => ({ date: p.date, value: p.cumulativeReturn }));
   return (
     <section>
       <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
-        Performance, last 12 months <Freshness data={data} />
+        Performance, last 12 months
+        <span className="text-sm font-normal opacity-50">
+          {shortDate(perf.from)} to {shortDate(perf.to)} · Flex history of the live Account
+          {result.flexAccountId && ` ${result.flexAccountId}`}, {result.fetchedAt.toLocaleString("nl-BE")}
+          {result.live.state === "added" && " · today from IB Gateway"}
+          {result.stale && " · refresh failed, showing the last report"}
+        </span>
       </h2>
-      <div className="mb-4 flex flex-wrap items-baseline gap-x-3">
-        <span className={`text-3xl font-semibold ${pnlClass(perf.totalReturn)}`}>{pct(perf.totalReturn, 2, true)}</span>
-        <span className="text-sm opacity-60">{methodName} return: deposits and withdrawals don&apos;t count as gains or losses</span>
+      <LiveNote live={result.live} />
+      {(backfillNote || perf.from > result.periodStart) && (
+        <p className="mb-3 text-xs opacity-60">{backfillNote || `The history starts on ${shortDate(perf.from)}.`}</p>
+      )}
+      <div className="mb-4 flex flex-wrap items-baseline gap-x-8 gap-y-2">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <span className={`text-3xl font-semibold ${pnlClass(perf.timeWeighted)}`}>{pct(perf.timeWeighted, 2, true)}</span>
+          <span className="text-sm opacity-60">Time-weighted Return: deposits and withdrawals don&apos;t count as gains or losses</span>
+        </div>
+        {perf.moneyWeighted !== null && (
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <span className={`text-xl font-semibold ${pnlClass(perf.moneyWeighted)}`}>{pct(perf.moneyWeighted, 2, true)}</span>
+            <span className="text-sm opacity-60">Money-weighted Return: what the money actually earned, given when it came in</span>
+          </div>
+        )}
       </div>
       <div className="space-y-8">
         <LineChart
-          title={`Cumulative return (${perf.method}) compared with the market`}
+          title="Cumulative Time-weighted Return compared with the market"
           series={[
-            { name: "Your Account", points: perf.points.map((p) => ({ date: p.date, value: p.cumulativeReturn })) },
+            { name: "Your Account", points: accountReturns },
             ...benchmarks.map((b) => ({ name: b.name, points: cumulativeOnDates(b.closes, dates) })),
           ]}
           format={{ kind: "percent" }}
@@ -72,7 +104,7 @@ export async function PerformanceSection() {
       </div>
       <DrawdownChart
         series={[
-          { name: "Your Account", points: perf.points.map((p) => ({ date: p.date, value: p.cumulativeReturn })) },
+          { name: "Your Account", points: accountReturns },
           // MSCI World only: two lines read more clearly than three in a drawdown chart.
           ...benchmarks.slice(0, 1).map((b) => ({ name: b.name, points: cumulativeOnDates(b.closes, dates) })),
         ]}
@@ -80,7 +112,7 @@ export async function PerformanceSection() {
       {perf.monthly.length > 0 && (
         <div className="mt-4 overflow-x-auto rounded-lg border border-current/10">
           <table className="w-full text-sm">
-            <caption className="sr-only">Monthly {methodName} returns</caption>
+            <caption className="sr-only">Monthly Time-weighted Returns</caption>
             <thead className="text-xs uppercase tracking-wide opacity-60">
               <tr>
                 {perf.monthly.map((m) => (
@@ -139,20 +171,26 @@ function DrawdownChart({ series }: { series: { name: string; points: { date: str
 
 export async function AllocationSection() {
   await connection();
-  const data = await loadAllocation();
-  if (data === "offline") return null;
-  if (data === null) return <Unavailable what="Allocation" />;
+  const result = await loadAllocation();
+  // The Overview's banner already says when the backend is down.
+  if (result.state === "backend-down") return null;
+  if (result.state === "unavailable") return <p className={box}>Allocation is not available right now: {result.reason}</p>;
 
   return (
     <section>
       <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
-        Allocation <Freshness data={data} />
+        Allocation
+        <span className="text-sm font-normal opacity-50">
+          {result.accountId} from IB Gateway · {result.loadedAt.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" })}
+        </span>
       </h2>
       <p className="mb-3 text-sm opacity-60">
-        By region or country is left out: IBKR classifies funds by where they are domiciled, not what they hold.
+        Sector is IBKR&apos;s industry for each contract. By region or country is left out: IBKR gives no company country, and
+        classifies funds by where they are domiciled, not what they hold.
+        {result.sectorNote && ` ${result.sectorNote}`}
       </p>
-      <div className="grid gap-6 md:grid-cols-2">
-        {data.value.map((dim) => (
+      <div className="grid gap-6 md:grid-cols-3">
+        {result.allocation.map((dim) => (
           <div key={dim.dimension}>
             <h3 className="mb-2 text-sm font-medium">{dim.dimension}</h3>
             <ul className="space-y-2">
@@ -160,10 +198,10 @@ export async function AllocationSection() {
                 <li key={s.name}>
                   <div className="flex justify-between gap-2 text-sm">
                     <span>{s.name}</span>
-                    <span className="text-[var(--text-secondary)]">{pct(s.weight)}</span>
+                    <span className={s.weight < 0 ? pnlClass(s.weight) : "text-[var(--text-secondary)]"}>{pct(s.weight)}</span>
                   </div>
                   <div className="mt-1 h-2 rounded-full bg-[var(--grid)]/50">
-                    <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${Math.max(s.weight * 100, 0.5)}%` }} />
+                    <div className="h-2 rounded-full bg-[var(--series-1)]" style={{ width: `${Math.min(Math.max(Math.abs(s.weight) * 100, 0.5), 100)}%` }} />
                   </div>
                 </li>
               ))}
@@ -300,7 +338,6 @@ function YtdTable({
 export async function TypeComparisonSection() {
   await connection();
   const history = await loadTypeHistory();
-  const box = "rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60";
   if (history.state === "not-configured") return <p className={box}>Set up Flex (docs/flex-setup.md) to compare types.</p>;
   if (history.state === "error") return <p className={box}>The history is not available: {history.message}</p>;
 

@@ -26,8 +26,8 @@ export type FlexDay = {
 export type FlexReply =
   | { kind: "reference"; referenceCode: string }
   | { kind: "error"; code: number; message: string }
-  /** `statement` is all days merged into one period. */
-  | { kind: "report"; statement: FlexStatement; days: FlexDay[] };
+  /** `statement` is all days merged into one period. `accountId` is the Account the report is for. */
+  | { kind: "report"; statement: FlexStatement; days: FlexDay[]; accountId: string | null };
 
 export type RealizedBySymbol = {
   /** The underlying for options, so every leg of a spread lands in one row. */
@@ -61,6 +61,7 @@ const parser = new XMLParser({
 });
 
 type RawStatement = {
+  accountId?: string;
   fromDate: string;
   toDate: string;
   ChangeInNAV?: Attrs;
@@ -103,6 +104,7 @@ export function parseFlexReply(xml: string): FlexReply {
         cashTransactions: days.flatMap((d) => d.cashTransactions),
       },
       days,
+      accountId: statements[0].accountId || null,
     };
   }
 
