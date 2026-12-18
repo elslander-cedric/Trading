@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cumulativeOnDates, historyToCloses } from "./benchmark";
+import { barsToCloses, cumulativeOnDates, oneYearBefore } from "./benchmark";
 
 describe("cumulativeOnDates", () => {
   const closes = [
@@ -33,15 +33,27 @@ describe("cumulativeOnDates", () => {
   });
 });
 
-describe("historyToCloses", () => {
-  it("dates IBKR's daily bars by their UTC day", () => {
-    // IBKR stamps European daily bars at 08:00 UTC.
-    expect(historyToCloses({ data: [{ t: Date.UTC(2026, 10, 27, 8), c: 127.01 }] })).toEqual([
-      { date: "2026-11-27", close: 127.01 },
+describe("barsToCloses", () => {
+  const bars = [
+    { date: "2025-12-17", open: 1, high: 1, low: 1, close: 100, volume: 0 },
+    { date: "2025-12-18", open: 1, high: 1, low: 1, close: 101, volume: 0 },
+    { date: "2026-12-18", open: 1, high: 1, low: 1, close: 127.01, volume: 0 },
+  ];
+
+  it("keeps the closes from the given date on", () => {
+    expect(barsToCloses(bars, "2025-12-18")).toEqual([
+      { date: "2025-12-18", close: 101 },
+      { date: "2026-12-18", close: 127.01 },
     ]);
   });
 
   it("returns nothing for an empty history", () => {
-    expect(historyToCloses({})).toEqual([]);
+    expect(barsToCloses([], "2025-12-18")).toEqual([]);
+  });
+});
+
+describe("oneYearBefore", () => {
+  it("is the same calendar day a year earlier", () => {
+    expect(oneYearBefore(new Date("2026-12-18T10:00:00Z"))).toBe("2025-12-18");
   });
 });

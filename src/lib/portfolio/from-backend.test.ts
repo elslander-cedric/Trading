@@ -61,6 +61,10 @@ const raw = (over: Partial<BackendPortfolio> = {}): BackendPortfolio => ({
 });
 
 describe("buildPortfolioFromBackend", () => {
+  it("passes on the exchange rates, with the Base Currency at 1 even when IBKR leaves it out", () => {
+    expect(buildPortfolioFromBackend(raw({ exchangeRates: { USD: 0.9 }, positions: [stock()], cash: [] }), NOW).exchangeRates).toEqual({ USD: 0.9, EUR: 1 });
+  });
+
   it("keeps the totals and converts cash to the Base Currency", () => {
     const { portfolio } = buildPortfolioFromBackend(raw(), NOW);
     expect(portfolio.baseCurrency).toBe("EUR");

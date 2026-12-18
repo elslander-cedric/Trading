@@ -4,9 +4,9 @@ import { BackendDownError, backendPortfolio } from "../backend/client";
 import { buildPortfolioFromBackend, type BackendPortfolioView } from "./from-backend";
 
 /**
- * The Portfolio from IB Gateway, through the Java backend (ADR 0005). Used by the
- * Overview and Positions tabs; the other tabs still use load.ts and the Client Portal
- * gateway until they move.
+ * The Portfolio from IB Gateway, through the Java backend (ADR 0005): the Account status,
+ * the Overview, Positions, Ideas and Rebalance tabs. Performance and Allocation still
+ * come from PortfolioAnalyst on the Client Portal gateway (load-analytics.ts).
  */
 export type BackendPortfolioResult =
   | ({ state: "ok"; loadedAt: Date; accountTime: string | null } & BackendPortfolioView)
@@ -25,5 +25,5 @@ async function loadUncached(): Promise<BackendPortfolioResult> {
   }
 }
 
-/** Deduplicated per request: the Overview and Positions tabs share one backend call. */
+/** Deduplicated per request: the status line and the tabs share one backend call. */
 export const loadPortfolioFromBackend = cache(loadUncached);

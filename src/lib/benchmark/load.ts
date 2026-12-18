@@ -1,6 +1,6 @@
 import "server-only";
-import { gatewayGet } from "../ibkr/gateway";
-import { historyToCloses, type Close, type RawHistory } from "./benchmark";
+import { dailyBarsFor } from "../backend/client";
+import { barsToCloses, oneYearBefore, type Close } from "./benchmark";
 
 /**
  * Market indexes the Account is compared with: accumulating EUR-listed ETFs, so their
@@ -16,16 +16,19 @@ export type BenchmarkHistory = { name: string; closes: Close[] };
 const TTL_MS = 60 * 60 * 1000;
 const store = globalThis as { __benchmarks?: { at: number; value: BenchmarkHistory[] } };
 
-/** One year of daily closes per benchmark. Empty when unavailable; the chart then shows the Account alone. */
+/**
+ * One year of daily closes per benchmark, from IB Gateway through the backend (ADR 0005).
+ * Empty when unavailable; the chart then shows the Account alone.
+ */
 export async function loadBenchmarks(): Promise<BenchmarkHistory[]> {
   const hit = store.__benchmarks;
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
   try {
     const value: BenchmarkHistory[] = [];
-    // One at a time: IBKR limits concurrent history requests.
+    const since = oneYearBefore(new Date());
+    // One at a time: IBKR limits concurrent history requests (the backend paces them too).
     for (const b of BENCHMARKS) {
-      const raw = await gatewayGet<RawHistory>(`/iserver/marketdata/history?conid=${b.conid}&period=1y&bar=1d`);
-      const closes = historyToCloses(raw);
+      const closes = barsToCloses(await dailyBarsFor(b.conid), since);
       if (closes.length > 0) value.push({ name: b.name, closes });
     }
     store.__benchmarks = { at: Date.now(), value };

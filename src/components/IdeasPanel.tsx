@@ -139,7 +139,7 @@ function Start({ account, onPick }: { account: AccountFacts | null; onPick: (i: 
         <div>
           <p className="mb-2 text-xs uppercase tracking-wide opacity-60">Or start from a Position</p>
           {!account ? (
-            <p className="text-sm opacity-60">Needs the Gateway Session.</p>
+            <p className="text-sm opacity-60">Needs IB Gateway. See the banner above.</p>
           ) : account.positions.length === 0 ? (
             <p className="text-sm opacity-60">No Stock or ETF Positions.</p>
           ) : (

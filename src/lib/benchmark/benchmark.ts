@@ -1,10 +1,15 @@
 /** Pure maths for comparing the Account's return with a market index. */
 
 export type Close = { date: string; close: number }; // ISO date
-export type RawHistory = { data?: { t: number; c: number }[] };
 
-export function historyToCloses(raw: RawHistory): Close[] {
-  return (raw.data ?? []).map((bar) => ({ date: new Date(bar.t).toISOString().slice(0, 10), close: bar.c }));
+/** The closes of daily bars (dated YYYY-MM-DD, as the backend sends them) from `since` on. */
+export function barsToCloses(bars: { date: string; close: number }[], since: string): Close[] {
+  return bars.filter((bar) => bar.date >= since).map((bar) => ({ date: bar.date, close: bar.close }));
+}
+
+/** The ISO date one year before `now`, in UTC. */
+export function oneYearBefore(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10);
 }
 
 /**
