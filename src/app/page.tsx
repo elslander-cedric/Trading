@@ -11,6 +11,7 @@ import { RebalanceSection } from "./RebalanceSection";
 import { YearStatementsSection } from "./TaxSection";
 import { BackendStatusLine } from "./BackendStatus";
 import { CostsSection } from "./CostsSection";
+import { ExportSection } from "./ExportSection";
 import { TradingModeHeader } from "./TradingModeHeader";
 
 const REFRESH_SECONDS = 15;
@@ -135,6 +136,9 @@ export default function Page() {
                 </Suspense>
                 <Suspense fallback={loading("Year Statements")}>
                   <YearStatementsSection />
+                </Suspense>
+                <Suspense fallback={null}>
+                  <ExportSection kinds={["cash-movements"]} />
                 </Suspense>
               </div>
             ),

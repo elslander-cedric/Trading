@@ -94,3 +94,7 @@ The Year Statements on the Income tab read Cash Transactions and Trades, which t
 The cached past years (`.cache/flex/`) did not keep these fields, so the cache version went up and the app fetches the four past years again, once, in the background (about two minutes). Until then they show as "Fetching earlier years" on the Performance, Trades and Income tabs.
 
 **Not yet checked on a real report:** the Transaction Fees section's element and field names are from IBKR's Flex reference; the cached reports of 2022 to 2025 were saved without that section, `taxes`, `description` and `issuerCountryCode`.
+
+## 7. CSV export
+
+The CSV downloads (Trades and Income tabs) need nothing more than step 4: Executions come from **Trades**, Cash Movements from **Cash Transactions** with all types ticked. The Cash Movements' Description column is Flex's `description` field, which "all fields" includes. Years cached before the export existed were stored without it, so their Description stays empty; delete `.cache/flex/<year>.json` to fetch a year again with it.
