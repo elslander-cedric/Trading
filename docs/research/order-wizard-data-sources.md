@@ -157,7 +157,7 @@ All of these fit a single-user app on the user's own Mac. None allow sharing scr
 | 5. Fundamentals | SEC EDGAR for US (free) [X1]. EODHD or FMP Ultimate for EU [E2][M1] | filings.xbrl.org for EU annual reports [X4] |
 | 6. Upcoming results | Finnhub free calendar (US, 1 month) [F2]. EODHD calendar for EU [E1] | WSH via IBKR (USD 49): snapshot fields `7686`/`7684` in the Web API, full calendar via the TWS API [I10][T3][P2] |
 | 7. Analyst views / targets | Finnhub recommendation trends (free) [F2] | Finnhub Estimates (USD 75/mo/market), FMP, EODHD `WallStreetTargetPrice` [F1][M1][E2] |
-| 8. News | Finnhub company news (free, North America) [F2] | EODHD news + sentiment [E1]. TWS API Briefing/Benzinga later [T1] |
+| 8. News | Finnhub company news (free, North America) [F2] | EODHD news + sentiment [E1]. TWS API Briefing/Benzinga later [T1]. Built on 2026-12-18 with the TWS API's free providers (ADR 0005) |
 | 9. Order build + guards | App-side: Defined Risk, Order Value Limit, no market orders (ADR 0002) | — |
 | 10. What-if Check → Order Review → Order Journal | `POST …/orders/whatif` [I15][I16] | — |
 

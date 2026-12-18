@@ -33,7 +33,7 @@ The app listens only on 127.0.0.1. Only its server talks to the gateway; the bro
 
 ## Backend (moving to IB Gateway)
 
-The app is moving from the Client Portal gateway to IB Gateway and the TWS API (ADR 0005). A Java service in `backend/` holds the connection to IB Gateway, using IBKR's official Java client, and offers it to the app over a WebSocket on `127.0.0.1:4100`. `scripts/start.sh` builds and starts it. It needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example` and [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md)). The line under the Account status shows whether the backend and IB Gateway are connected.
+The app is moving from the Client Portal gateway to IB Gateway and the TWS API (ADR 0005). A Java service in `backend/` holds the connection to IB Gateway, using IBKR's official Java client, and offers it to the app over a WebSocket on `127.0.0.1:4100`. `scripts/start.sh` builds and starts it. It needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example` and [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md)). The line under the Account status shows whether the backend and IB Gateway are connected. The Research Checklist's News and Analyst Views steps already come from it: if the backend is not running, those two steps say so and the rest of the checklist still works.
 
 To run it by hand:
 

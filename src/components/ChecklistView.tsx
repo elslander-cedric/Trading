@@ -4,7 +4,7 @@ import { LineChart, type ChartSeries } from "@/components/LineChart";
 import { earningsWarning } from "@/lib/ideas/checklist";
 import type { EvidenceStep, EvidenceVersion } from "@/lib/ideas/model";
 
-const STEPS: { step: EvidenceStep | "fundamentals" | "analysts" | "news"; title: string }[] = [
+const STEPS: { step: EvidenceStep | "fundamentals"; title: string }[] = [
   { step: "results", title: "Upcoming results" },
   { step: "market", title: "Market context" },
   { step: "technicals", title: "Technicals" },
@@ -51,8 +51,8 @@ export function ChecklistView({
                 <p className="text-sm opacity-50">Not covered yet.</p>
               ) : (
                 <dl className="space-y-2 text-sm">
-                  {items.map((i) => (
-                    <div key={i.label}>
+                  {items.map((i, n) => (
+                    <div key={`${n}-${i.label}`}>
                       <dt className="text-xs opacity-60">{i.label}</dt>
                       <dd>{i.value}</dd>
                       <dd className="text-xs opacity-40">

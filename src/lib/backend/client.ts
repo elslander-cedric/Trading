@@ -114,3 +114,23 @@ export async function backendStatus(): Promise<BackendStatus> {
     return { backend: "down", reason: error instanceof Error ? error.message : String(error) };
   }
 }
+
+// --- News (headlines only, never article bodies) ---
+
+/** A news provider the account can read, e.g. { code: "BRFUPDN", name: "Briefing.com Analyst Actions" }. */
+export type NewsProvider = { code: string; name: string };
+
+/** One headline. `time` is ISO in UTC (null if IBKR sent none); `articleId` is IBKR's id for the article. */
+export type NewsHeadline = { time: string | null; provider: string; articleId: string; headline: string };
+
+/** Newest first. `hasMore` means IBKR had more than `max`. */
+export type NewsHeadlines = { headlines: NewsHeadline[]; hasMore: boolean };
+
+export function newsProviders(): Promise<NewsProvider[]> {
+  return client.request<NewsProvider[]>("newsProviders");
+}
+
+/** Headlines for one contract from the given providers over the last `days` days. Asking for a provider the account lacks is an IBKR error (321). */
+export function newsHeadlines(conid: number, providers: string[], days: number, max = 50): Promise<NewsHeadlines> {
+  return client.request<NewsHeadlines>("newsHeadlines", { conid, providers, days, max });
+}
