@@ -3,6 +3,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { Tabs } from "@/components/Tabs";
 import { AllocationSection, PerformanceSection, TypeComparisonSection, YearToDateSection } from "./AnalyticsSections";
 import { IdeasSection } from "./IdeasSection";
+import { OptionsSection } from "./OptionsSection";
 import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
@@ -83,6 +84,15 @@ export default function Page() {
             content: (
               <Suspense fallback={loading("Trade Ideas")}>
                 <IdeasSection />
+              </Suspense>
+            ),
+          },
+          {
+            id: "options",
+            label: "Options",
+            content: (
+              <Suspense fallback={loading("the Option Chain")}>
+                <OptionsSection />
               </Suspense>
             ),
           },
