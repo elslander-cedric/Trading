@@ -47,6 +47,11 @@ class OrderEngineTest {
         @Override public String accountId() { return account; }
         @Override public int clientId() { return 21; }
         @Override public CompletableFuture<PortfolioSnapshot> account(String id) { return CompletableFuture.completedFuture(snapshot); }
+        Double usdInEur = 0.9;
+        @Override public CompletableFuture<Double> exchangeRate(String from, String to) {
+            sent.add("rate " + from + " " + to);
+            return CompletableFuture.completedFuture("USD".equals(from) && "EUR".equals(to) ? usdInEur : null);
+        }
         @Override public CompletableFuture<List<ContractInfo>> contracts(List<Integer> conIds) {
             return CompletableFuture.completedFuture(conIds.stream().map(id -> stockInfo(id, "AAPL")).toList());
         }
@@ -230,5 +235,17 @@ class OrderEngineTest {
         assertEquals("Cancelled", journal.get(review.reviewId()).state());
         assertTrue(pushed.contains("after orderStatus"));
         assertFalse(restarted.isTrading(), "a restart begins in Read-only Mode");
+    }
+
+    @Test
+    void asksForAnExchangeRateTheAccountDoesNotReport() throws Exception {
+        broker.snapshot = new PortfolioSnapshot("DU1", "EUR", "12:00", Fixtures.account(List.of()).totals(), Map.of("EUR", 1.0), List.of(), List.of(), List.of());
+        var review = engine.review(limit("BUY", 10, 100, AAPL)).get();
+        assertTrue(review.passed(), review.refusals().toString());
+        assertEquals(900.0, review.assessment().orderValueInLimit());
+        assertEquals("rate USD EUR", broker.sent.get(0));
+        broker.usdInEur = null;
+        var none = engine.review(limit("BUY", 10, 100, AAPL)).get();
+        assertTrue(none.refusals().get(0).contains("No exchange rate from USD to EUR"));
     }
 }

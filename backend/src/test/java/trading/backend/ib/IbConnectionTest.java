@@ -40,7 +40,7 @@ class IbConnectionTest {
                 .map(m -> m.getName())
                 .sorted()
                 .toList();
-        assertEquals(List.of("contracts", "dailyBars", "scan", "scannerParameters", "search", "snapshots"), methods);
+        assertEquals(List.of("contracts", "dailyBars", "exchangeRate", "scan", "scannerParameters", "search", "snapshots"), methods);
         assertTrue(methods.stream().noneMatch(n -> forbidden.matcher(n).find()), methods.toString());
     }
 

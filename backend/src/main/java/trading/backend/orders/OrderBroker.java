@@ -18,6 +18,12 @@ public interface OrderBroker {
 
     CompletableFuture<PortfolioSnapshot> account(String accountId);
 
+    /**
+     * Units of `to` per unit of `from`, for a currency the Account reports no rate for (IBKR
+     * sends rates only for currencies the Account holds). Null when IBKR has no price.
+     */
+    CompletableFuture<Double> exchangeRate(String from, String to);
+
     /** The contracts with these ids, in the same order. Fails when IBKR doesn't know one. */
     CompletableFuture<List<ContractInfo>> contracts(List<Integer> conIds);
 

@@ -100,6 +100,11 @@ public final class IbConnection {
             }
 
             @Override
+            public CompletableFuture<Double> exchangeRate(String from, String to) {
+                return marketData.exchangeRate(from, to);
+            }
+
+            @Override
             public CompletableFuture<List<ContractInfo>> contracts(List<Integer> conIds) {
                 return orders.contracts(conIds);
             }

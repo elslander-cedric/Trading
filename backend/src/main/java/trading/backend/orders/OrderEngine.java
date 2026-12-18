@@ -10,12 +10,15 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import trading.backend.ib.ConnectionStatus;
+import trading.backend.ib.PortfolioSnapshot;
 
 /**
  * Manual orders, behind the hard guards of ADR 0002 (ADR 0006). Every order takes two steps:
@@ -144,7 +147,8 @@ public final class OrderEngine implements OrderEvents {
         var contracts = broker.contracts(ticket.conIds());
         var snapshot = broker.account(account);
         var working = broker.openOrders();
-        return contracts.thenCompose(cs -> snapshot.thenCombine(working, (acct, open) -> OrderGuards.assess(ticket, cs, acct, open, settings))
+        return contracts.thenCompose(cs -> snapshot.thenCompose(acct -> withRates(acct, cs))
+                .thenCombine(working, (acct, open) -> OrderGuards.assess(ticket, cs, acct, open, settings))
                 .thenCompose(assessment -> {
                     if (!assessment.passed()) {
                         var entry = refused(id, now, account, ticket, cs, assessment, assessment.refusals());
@@ -210,7 +214,7 @@ public final class OrderEngine implements OrderEvents {
         var contracts = broker.contracts(p.ticket().conIds());
         var snapshot = broker.account(account);
         var working = broker.openOrders();
-        return contracts.thenCompose(cs -> snapshot.thenCombine(working, (acct, open) -> {
+        return contracts.thenCompose(cs -> snapshot.thenCompose(acct -> withRates(acct, cs)).thenCombine(working, (acct, open) -> {
             var again = OrderGuards.assess(p.ticket(), cs, acct, open, settings);
             String now = clock.instant().toString();
             if (!again.passed()) {
@@ -229,6 +233,29 @@ public final class OrderEngine implements OrderEvents {
             reply.put("state", "submitted");
             return (Map<String, Object>) reply;
         }));
+    }
+
+    /**
+     * The Account with an exchange rate for each currency the guards need. IBKR reports rates
+     * only for currencies the Account holds, so the others come from a forex quote.
+     */
+    private CompletableFuture<PortfolioSnapshot> withRates(PortfolioSnapshot acct, List<ContractInfo> cs) {
+        String base = acct.baseCurrency();
+        var known = acct.exchangeRates() == null ? Map.<String, Double>of() : acct.exchangeRates();
+        var missing = Stream.concat(cs.stream().map(ContractInfo::currency), Stream.of(settings.limitCurrency()))
+                .filter(c -> c != null && base != null && !c.equals(base) && !known.containsKey(c))
+                .distinct()
+                .toList();
+        if (missing.isEmpty()) return CompletableFuture.completedFuture(acct);
+        var lookups = missing.stream().map(c -> broker.exchangeRate(c, base).exceptionally(e -> null)).toList();
+        return CompletableFuture.allOf(lookups.toArray(CompletableFuture[]::new)).thenApply(x -> {
+            var rates = new TreeMap<>(known);
+            for (int i = 0; i < missing.size(); i++) {
+                Double r = lookups.get(i).join();
+                if (r != null) rates.put(missing.get(i), r);
+            }
+            return new PortfolioSnapshot(acct.accountId(), base, acct.updatedAt(), acct.totals(), rates, acct.cash(), acct.positions(), acct.openOrders());
+        });
     }
 
     private boolean tooOld(Passed p) {
