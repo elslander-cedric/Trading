@@ -3,6 +3,7 @@ import {
   addEvidence,
   editIdea,
   latestEvidence,
+  markOrdered,
   effectiveState,
   ideaValue,
   newIdea,
@@ -151,5 +152,14 @@ describe("addEvidence", () => {
   it("freezes the Evidence of a Dropped idea", () => {
     const dropped = transition(newIdea(buy, "id", now), "dropped", noAccount, now);
     expect(() => addEvidence(dropped, version("a"), later)).toThrow(/can't be refreshed/);
+  });
+});
+
+describe("markOrdered", () => {
+  it("moves an open idea to Ordered and records it", () => {
+    const ordered = markOrdered(transition(newIdea(buy, "id", now), "ready", noAccount, now), later);
+    expect(ordered.state).toBe("ordered");
+    expect(ordered.history.map((h) => h.state)).toEqual(["draft", "ready", "ordered"]);
+    expect(() => markOrdered(ordered, later)).toThrow();
   });
 });

@@ -158,7 +158,7 @@ export const latestEvidence = (idea: TradeIdea): EvidenceVersion | null => idea.
 
 export type IdeaTransition = "ready" | "draft" | "dropped" | "reopen";
 
-/** State changes the user can make. "ordered" comes only from placing an order (stage 2). */
+/** State changes the user can make. "ordered" comes only from placing an order (markOrdered). */
 export function transition(idea: TradeIdea, to: IdeaTransition, context: IdeaContext, now: Date): TradeIdea {
   const from = idea.state;
   switch (to) {
@@ -178,6 +178,12 @@ export function transition(idea: TradeIdea, to: IdeaTransition, context: IdeaCon
       if (from !== "dropped") throw new IdeaRuleError("Only a Dropped idea can be reopened.");
       return withState(idea, "draft", now);
   }
+}
+
+/** Marks an open idea Ordered, once an order placed from it reached IBKR. */
+export function markOrdered(idea: TradeIdea, now: Date): TradeIdea {
+  if (idea.state !== "draft" && idea.state !== "ready") throw new IdeaRuleError(`A ${idea.state} Trade Idea can't become Ordered.`);
+  return withState(idea, "ordered", now);
 }
 
 function withState(idea: TradeIdea, state: StoredIdeaState, now: Date): TradeIdea {
