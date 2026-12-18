@@ -7,8 +7,8 @@ A personal, local-only trading app for one LYNX (Interactive Brokers) Account. S
 The app reads the Account through IB Gateway, IBKR's login app on this Mac, and a Java service in `backend/` that holds the connection (ADR 0005). Set up IB Gateway and the TWS API once, as described in [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md). The backend needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example`). Then run:
 
 ```bash
-scripts/start.sh                # IB Gateway on the Paper Account (port 4002)
-IB_PORT=4001 scripts/start.sh   # IB Gateway on the live Account (port 4001)
+scripts/start.sh                # IB Gateway on the live Account (port 4001)
+IB_PORT=4002 scripts/start.sh   # IB Gateway on the Paper Account (port 4002)
 ```
 
 The script checks that IB Gateway is listening on `IB_PORT`. If it is not, it opens the IB Gateway app: log in there with your LYNX account (IB API, Live or Paper Trading) and approve 2FA in the phone app. It then builds and starts the backend and the app, unless either is already running, and opens http://localhost:3000 once IB Gateway answers. The login lasts at most a day. Ctrl-C stops whatever the script started. The backend's output goes to `backend/build/backend.out`. `APP_PORT` and `BACKEND_PORT` move the app and the backend off 3000 and 4100.

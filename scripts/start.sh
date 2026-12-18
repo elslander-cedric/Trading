@@ -4,8 +4,8 @@
 # you to log in (2FA), starts the backend and the app anyway, then opens the app once
 # IB Gateway answers. The backend connects to IB Gateway by itself as soon as it can.
 #
-# IB_PORT is IB Gateway's API port: 4002 (paper, the default) or 4001 (live). For the
-# live Account run `IB_PORT=4001 scripts/start.sh`; the backend is started with it.
+# IB_PORT is IB Gateway's API port: 4001 (live, the default) or 4002 (paper). For the
+# Paper Account run `IB_PORT=4002 scripts/start.sh`; the backend is started with it.
 # APP_PORT (3000) and BACKEND_PORT (4100) can be overridden the same way.
 #
 # A running backend or app is reused. Ctrl-C stops what this script started.
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IB_PORT="${IB_PORT:-4002}"
+IB_PORT="${IB_PORT:-4001}"
 APP_PORT="${APP_PORT:-3000}"
 BACKEND_PORT="${BACKEND_PORT:-4100}"
 APP_URL="http://localhost:${APP_PORT}"

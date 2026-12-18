@@ -12,8 +12,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // IBKR Client Portal Gateway (vendored, not ours):
-    "gateway/**",
   ]),
 ]);
 

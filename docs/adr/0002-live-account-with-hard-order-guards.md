@@ -13,9 +13,9 @@ The app trades only the real LYNX Account. The Paper Account exists solely to te
 - Every order goes through an Order Review with a What-if Check, and is written to the Order Journal.
 - When the Gateway Session expires, the app drops back to Read-only Mode.
 
-## Paper Account until everything is built (2026-12-18)
+## Live and read-only until stage 2 (2026-12-18)
 
-Until every feature is built and tested, the app connects only to the Paper Account (IB Gateway on port 4002, the backend's default). The switch to the live Account is a deliberate step afterwards: IB Gateway logged in live, and the backend started with `IB_PORT=4001`. The guards above apply on both.
+Earlier the same day the plan was to use only the Paper Account until every feature was built. The user then chose to run on the live Account, read-only: IB Gateway is logged in live and the backend defaults to its live port 4001. Two things keep it read-only until stage 2: the backend's allow-list has no order calls, and IB Gateway's Read-Only API setting is on (confirmed by the user). The Paper Account (port 4002, `IB_PORT=4002`) remains for testing order features before they are switched on live, as above. Flex reports come from the live Account.
 
 ## Considered Options
 

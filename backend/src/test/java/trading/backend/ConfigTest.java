@@ -10,7 +10,7 @@ class ConfigTest {
 
     @Test
     void defaultsToIbGatewaysLivePortOnThisMac() {
-        assertEquals(new Config("127.0.0.1", 4002, 1, "127.0.0.1", 4100), Config.fromEnv(Map.of()));
+        assertEquals(new Config("127.0.0.1", 4001, 1, "127.0.0.1", 4100), Config.fromEnv(Map.of()));
     }
 
     @Test

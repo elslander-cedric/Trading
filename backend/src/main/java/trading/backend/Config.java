@@ -14,7 +14,7 @@ public record Config(String ibHost, int ibPort, int ibClientId, String bindHost,
     public static Config fromEnv(Map<String, String> env) {
         var config = new Config(
                 env.getOrDefault("IB_HOST", "127.0.0.1"),
-                intOf(env, "IB_PORT", 4002),
+                intOf(env, "IB_PORT", 4001),
                 intOf(env, "IB_CLIENT_ID", 1),
                 "127.0.0.1",
                 intOf(env, "BACKEND_PORT", 4100));
