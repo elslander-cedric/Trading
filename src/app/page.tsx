@@ -8,6 +8,7 @@ import { OrdersSection } from "./OrdersSection";
 import { TradesSection } from "./TradesSection";
 import { PositionsSection, StatusLine, TotalsSection } from "./PortfolioSections";
 import { RebalanceSection } from "./RebalanceSection";
+import { YearStatementsSection } from "./TaxSection";
 import { BackendStatusLine } from "./BackendStatus";
 import { CostsSection } from "./CostsSection";
 import { TradingModeHeader } from "./TradingModeHeader";
@@ -128,9 +129,14 @@ export default function Page() {
             id: "income",
             label: "Income",
             content: (
-              <Suspense fallback={loading("this year's Flex report")}>
-                <YearToDateSection />
-              </Suspense>
+              <div className="space-y-10">
+                <Suspense fallback={loading("this year's Flex report")}>
+                  <YearToDateSection />
+                </Suspense>
+                <Suspense fallback={loading("Year Statements")}>
+                  <YearStatementsSection />
+                </Suspense>
+              </div>
             ),
           },
         ]}

@@ -218,6 +218,31 @@ ${section}
   });
 });
 
+describe("the Transaction Fees section", () => {
+  const xml = (section: string) => `<FlexQueryResponse><FlexStatements count="1">
+<FlexStatement accountId="U1" fromDate="20260105" toDate="20260105">${section}</FlexStatement>
+</FlexStatements></FlexQueryResponse>`;
+
+  it("reads its rows, one level of detail only", () => {
+    const r = parseFlexReply(
+      xml(`<TransactionTaxes>
+<TransactionTax levelOfDetail="SUMMARY" taxDescription="Belgian Transaction Tax" taxAmount="-3" currency="EUR" />
+<TransactionTax levelOfDetail="DETAIL" taxDescription="Belgian Transaction Tax" taxAmount="-3" currency="EUR" date="20260105" />
+</TransactionTaxes>`),
+    );
+    if (r.kind !== "report") throw new Error("expected a report");
+    expect(r.days[0].transactionTaxes).toEqual([
+      { levelOfDetail: "DETAIL", taxDescription: "Belgian Transaction Tax", taxAmount: "-3", currency: "EUR", date: "20260105" },
+    ]);
+  });
+
+  it("is left out when the query does not include it", () => {
+    const r = parseFlexReply(xml(""));
+    if (r.kind !== "report") throw new Error("expected a report");
+    expect(r.days[0].transactionTaxes).toBeUndefined();
+  });
+});
+
 describe("currentYearRange", () => {
   it("runs from 1 January to yesterday", () => {
     expect(currentYearRange(new Date("2026-11-28T10:00:00Z"))).toEqual({ from: "20260101", to: "20261127" });

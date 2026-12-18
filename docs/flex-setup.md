@@ -80,3 +80,17 @@ The Performance tab's **Costs & charges** reads commissions, transaction taxes a
 Without it, the summary still works and says that exchange and regulatory fees are included in commissions. Transaction taxes such as the TOB come from the Trades section's `taxes` field, which "all fields" already includes; they show only when IBKR collected them.
 
 The local cache moved to version 2 to keep `taxes` and Commission Details. Years cached in the older format stay on screen and are fetched again once in the background.
+
+## 6. Add Transaction Fees for Year Statements
+
+The Year Statements on the Income tab read Cash Transactions and Trades, which the query already has, plus one more section for naming the TOB.
+
+1. In **Flex Queries**, edit `trading-app-ytd`.
+2. Under **Sections**, add **Transaction Fees** with **all fields**. The app reads `taxDescription`, `taxAmount`, `currency`, `fxRateToBase` and `date`. In the XML it is `<TransactionTaxes>` with one `<TransactionTax>` per row. Without it the statement still shows the trades' total `taxes`, but cannot tell the TOB from other countries' transaction taxes.
+3. Check that **Cash Transactions** still has **all fields**, so `description` and `issuerCountryCode` come in: the dividends' country of the payer and the withholding's country (IBKR ends the description with e.g. "- US Tax") come from them.
+4. Check that **Trades** has the **Taxes** field (`taxes`).
+5. Save. The Query ID stays the same.
+
+The cached past years (`.cache/flex/`) did not keep these fields, so the cache version went up and the app fetches the four past years again, once, in the background (about two minutes). Until then they show as "Fetching earlier years" on the Performance, Trades and Income tabs.
+
+**Not yet checked on a real report:** the Transaction Fees section's element and field names are from IBKR's Flex reference; the cached reports of 2022 to 2025 were saved without that section, `taxes`, `description` and `issuerCountryCode`.

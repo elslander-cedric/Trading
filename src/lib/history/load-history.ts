@@ -16,8 +16,9 @@ const CACHE_DIR = path.join(process.cwd(), ".cache", "flex");
 /**
  * Bump when the cached shape changes, so old files are fetched again. An older file is still
  * shown until its year has been fetched again. 2: trades keep `taxes`, and Commission Details.
+ * 3: cash transactions keep `description` and `issuerCountryCode`, and Transaction Fees.
  */
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 /** IBKR serves the four previous calendar years plus the current one. */
 const YEARS_BACK = 4;
 /** Each fetch makes several requests; pausing keeps the backfill within 10 requests per minute. */

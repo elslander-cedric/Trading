@@ -20,6 +20,18 @@ describe("trimDay", () => {
     expect(t.priorPeriodPositions[0].isin).toBeUndefined();
   });
 
+  it("keeps what the Year Statement reads", () => {
+    const t = trimDay({
+      ...day,
+      trades: [{ ...day.trades[0], taxes: "-0.5" }],
+      cashTransactions: [{ ...day.cashTransactions[0], description: "X - US Tax", issuerCountryCode: "US" }],
+      transactionTaxes: [{ taxDescription: "Belgian Transaction Tax", taxAmount: "-1", date: "20260415", accountId: "U1" }],
+    });
+    expect(t.trades[0].taxes).toBe("-0.5");
+    expect(t.cashTransactions[0]).toMatchObject({ description: "X - US Tax", issuerCountryCode: "US" });
+    expect(t.transactionTaxes).toEqual([{ taxDescription: "Belgian Transaction Tax", taxAmount: "-1", date: "20260415" }]);
+  });
+
   it("keeps everything the Type P&L needs", () => {
     expect(dayTypePnl(trimDay(day))).toEqual(dayTypePnl(day));
   });

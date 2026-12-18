@@ -89,6 +89,14 @@ The backend can place limit orders, behind the hard guards of ADR 0002, all enfo
 
 IB Gateway's "Read-Only API" setting must be off for the Paper Account's login, or IBKR refuses even a What-if Check (error 321). Keep it on for the live login.
 
+## Year Statements (Income tab)
+
+For a Belgian tax return, the Income tab lists each calendar year of the Flex history: dividends, foreign and Belgian withholding tax, interest received and paid, and taxes on trades. "Statement" opens `/tax/<year>`, a printable page with dividends by country of the payer, withholding on interest, the TOB (from the Transaction Fees section, when the query has it) and realized P&L by Instrument Type, for information only. Every figure names its Flex section and fields. "CSV" downloads the same figures, one line each with its source (comma-separated, dot decimals, amounts in EUR at IBKR's rate of each day). The domain logic is `src/lib/tax/year-statement.ts`.
+
+None of it is tax advice: the app gathers IBKR's figures and says nothing about what to declare or where. LYNX withholds the TOB at source and issues no Belgian tax certificate, so this is the nearest thing. Cash counts in the year it was paid (a later correction goes back to its payment year), trades in the year they were made.
+
+Why on the Income tab and not a tab of its own: it is the same Flex income data (dividends, withholding, interest) the tab already shows for this year, looked at per calendar year; the full statement is its own page so it prints without the app around it. The query needs one more section for it: see [docs/flex-setup.md](docs/flex-setup.md), step 5.
+
 ## Data
 
 Trade Ideas (the Ideas tab) are saved as JSON files in `~/Library/Application Support/Trading App/trade-ideas/`, outside the repo, so they survive a fresh clone and are included in Time Machine backups. The Order Journal and the order settings live in the same folder (`order-journal/`, `orders.properties`). Set `TRADING_DATA_DIR` to use another folder. See ADR 0003.
