@@ -16,11 +16,13 @@ import type { ComboDraft } from "@/lib/orders/combo";
 import {
   applyOrderEvent,
   comboLabel,
+  comboMarketableWarning,
   comboTicketProblems,
   defaultNetPrice,
   driftedFromEntry,
   entryDrift,
   limitFor,
+  marketableWarning,
   liveOrderWorking,
   newLiveOrder,
   orderFigures,
@@ -110,11 +112,16 @@ function Ticket({ seed, mode, onClose }: { seed: TicketSeed; mode: TradingModeIn
     seed.kind === "stock"
       ? stockTicketProblems({ action, quantity: qty, limitPrice: price, held: ctx?.held ?? null }, ctx?.instrument.symbol ?? "this Instrument")
       : comboTicketProblems(qty, price);
-  const figures = qty !== null && price !== null && price > 0 ? orderFigures(qty, price, ctx?.account?.toBase ?? null, ctx?.account?.netLiquidation ?? null, multiplier) : null;
+  // Prefilled from a Trade Idea, the figures wait for the Instrument's currency.
+  const figures = currency && qty !== null && price !== null && price > 0 ? orderFigures(qty, price, ctx?.account?.toBase ?? null, ctx?.account?.netLiquidation ?? null, multiplier) : null;
   const ownLimit = mode && currency ? limitFor(mode, currency) : null;
   const q = ctx?.quote ?? null;
   const livePrice = q ? (q.last ?? mid(q.bid, q.ask) ?? q.close) : null;
   const idea = seed.kind === "stock" ? seed.idea : undefined;
+  const marketable =
+    seed.kind === "stock"
+      ? marketableWarning(action, price, q?.bid ?? null, q?.ask ?? null)
+      : comboMarketableWarning(price === null ? null : { amount: price, debit }, seed.draft.limitPrice);
   const drifted = idea && ctx ? driftedFromEntry(livePrice, idea.entry, ctx.ideaEntryDriftPercent) : false;
 
   const review = () =>
@@ -232,7 +239,7 @@ function Ticket({ seed, mode, onClose }: { seed: TicketSeed; mode: TradingModeIn
               <dd className="text-right font-semibold">{figures ? money(figures.value, currency) : "—"}</dd>
               <dt className="opacity-60">% of NLV</dt>
               <dd className="text-right">
-                {figures?.ofNlv == null ? "—" : pct(figures.ofNlv, 2)}
+                {figures?.ofNlv != null ? pct(figures.ofNlv, 2) : ctx?.account && ctx.account.toBase === null ? `No ${currency} rate on the Account` : "—"}
                 {figures?.baseValue != null && ctx?.account && <span className="opacity-60"> · {money(figures.baseValue, ctx.account.baseCurrency)}</span>}
               </dd>
               <dt className="opacity-60">Order Value Limit</dt>
@@ -251,6 +258,7 @@ function Ticket({ seed, mode, onClose }: { seed: TicketSeed; mode: TradingModeIn
               than {ctx!.ideaEntryDriftPercent}%. Check the limit price before you review.
             </p>
           )}
+          {marketable && <p className="mt-4 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">{marketable}</p>}
           {seed.kind === "combo" && (
             <p className="mt-3 text-xs opacity-60">The net limit defaults to the Legs&apos; mid. The engine reads every Leg again from IBKR and works out Max Loss itself.</p>
           )}

@@ -61,6 +61,27 @@ export function limitFor(info: Pick<TradingModeInfo, "orderValueLimit" | "limitC
   return own !== undefined ? { amount: own, currency } : { amount: info.orderValueLimit, currency: info.limitCurrency };
 }
 
+/**
+ * A warning when the limit is at or through the market, so the order may fill at once: a buy
+ * at or above the ask, a sell at or below the bid. Null otherwise, or without a quote.
+ */
+export function marketableWarning(action: OrderAction, limit: number | null, bid: number | null, ask: number | null): string | null {
+  if (limit === null || !(limit > 0)) return null;
+  if (action === "BUY" && ask !== null && ask > 0 && limit >= ask) return `The limit is at or above the ask (${ask}): the order may fill at once.`;
+  if (action === "SELL" && bid !== null && bid > 0 && limit <= bid) return `The limit is at or below the bid (${bid}): the order may fill at once.`;
+  return null;
+}
+
+/** For a Combo: a debit above the mid, or a credit below it, may fill at once. */
+export function comboMarketableWarning(price: NetPrice | null, mid: number | null): string | null {
+  if (price === null || !(price.amount > 0) || mid === null) return null;
+  const midPrice = defaultNetPrice({ limitPrice: mid })!;
+  if (price.debit && midPrice.debit && price.amount > midPrice.amount) return `A debit above the mid (${midPrice.amount}): the order may fill at once.`;
+  if (!price.debit && !midPrice.debit && price.amount < midPrice.amount) return `A credit below the mid (${midPrice.amount}): the order may fill at once.`;
+  if (price.debit !== midPrice.debit) return `The mid is a ${midPrice.debit ? "debit" : "credit"} of ${midPrice.amount}, and this limit is a ${price.debit ? "debit" : "credit"}: check the side.`;
+  return null;
+}
+
 // --- Trade Ideas ---
 
 /** How far the live price is from the Idea's entry, as a fraction (0.03 is 3% above). */

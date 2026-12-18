@@ -8,7 +8,9 @@ import {
   defaultNetPrice,
   driftedFromEntry,
   entryDrift,
+  comboMarketableWarning,
   limitFor,
+  marketableWarning,
   liveOrderWorking,
   newLiveOrder,
   orderFigures,
@@ -158,5 +160,24 @@ describe("live order status", () => {
   it("ignores other orders' events", () => {
     const other = applyOrderEvent(start, { name: "orderStatus", data: { journalId: "j2", orderId: 9, permId: 2, status: "Filled", filled: 1, remaining: 0, avgFillPrice: 1 } });
     expect(other).toBe(start);
+  });
+});
+
+describe("marketable warnings", () => {
+  it("warns of a buy at or above the ask and a sell at or below the bid", () => {
+    expect(marketableWarning("BUY", 338.2, 338.09, 338.14)).toMatch(/may fill at once/);
+    expect(marketableWarning("BUY", 200, 338.09, 338.14)).toBeNull();
+    expect(marketableWarning("SELL", 338, 338.09, 338.14)).toMatch(/may fill at once/);
+    expect(marketableWarning("SELL", 400, 338.09, 338.14)).toBeNull();
+    expect(marketableWarning("BUY", 400, null, null)).toBeNull();
+  });
+
+  it("warns of a Combo debit above the mid, a credit below it, or the other side", () => {
+    // The paper test that filled: a 0.50 debit on a spread whose mid was 0.39.
+    expect(comboMarketableWarning({ amount: 0.5, debit: true }, 0.39)).toMatch(/above the mid/);
+    expect(comboMarketableWarning({ amount: 0.05, debit: true }, 0.39)).toBeNull();
+    expect(comboMarketableWarning({ amount: 0.2, debit: false }, -0.39)).toMatch(/below the mid/);
+    expect(comboMarketableWarning({ amount: 0.6, debit: false }, -0.39)).toBeNull();
+    expect(comboMarketableWarning({ amount: 0.39, debit: false }, 0.39)).toMatch(/check the side/);
   });
 });
