@@ -1,3 +1,5 @@
+import type { BackendBar } from "../backend/market";
+
 /**
  * Technical indicators computed from daily bars. IBKR's API offers no studies, so
  * the app computes them itself. Each series is aligned with its input: entries
@@ -6,12 +8,11 @@
 
 export type Bar = { date: string; open: number; high: number; low: number; close: number; volume: number };
 
-export type RawHistoryBar = { t: number; o: number; h: number; l: number; c: number; v: number };
-
-export function toBars(data: RawHistoryBar[] | undefined): Bar[] {
+/** Bars from the backend, without empty ones. Dates are already YYYY-MM-DD. */
+export function toBars(data: BackendBar[] | undefined): Bar[] {
   return (data ?? [])
-    .filter((b) => Number.isFinite(b.c) && b.c > 0)
-    .map((b) => ({ date: new Date(b.t).toISOString().slice(0, 10), open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v }));
+    .filter((b) => Number.isFinite(b.close) && b.close > 0)
+    .map((b) => ({ date: b.date, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }));
 }
 
 /** Exponential moving average, seeded with the simple average of the first `period` values. */

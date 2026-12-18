@@ -1,6 +1,7 @@
 package trading.backend;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -8,6 +9,7 @@ import trading.backend.ib.IbConnection;
 import trading.backend.ib.News;
 import trading.backend.ws.Dispatcher;
 import trading.backend.ws.Dispatcher.Handler;
+import trading.backend.ws.MarketDataHandlers;
 import trading.backend.ws.WsServer;
 
 /**
@@ -25,12 +27,13 @@ public final class Main {
             if (ws != null) ws.broadcast("status", status);
         });
 
-        Map<String, Handler> handlers = Map.of(
+        Map<String, Handler> handlers = new HashMap<>(Map.of(
                 "status", params -> CompletableFuture.completedFuture(ib.status()),
                 "time", params -> ib.requests().currentTime().thenApply(seconds -> Map.of("epochSeconds", seconds)),
                 "newsProviders", params -> ib.requests().newsProviders(),
                 "newsHeadlines", params -> ib.requests().newsHeadlines(News.query(params)),
-                "portfolio", params -> ib.requests().account().snapshot(firstAccount(ib)));
+                "portfolio", params -> ib.requests().account().snapshot(firstAccount(ib))));
+        handlers.putAll(MarketDataHandlers.of(ib.marketData()));
         var dispatcher = new Dispatcher(json, handlers);
 
         var ws = new WsServer(dispatcher);

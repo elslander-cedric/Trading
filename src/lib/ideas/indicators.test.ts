@@ -66,9 +66,9 @@ describe("volumeRatio and range", () => {
 });
 
 describe("toBars", () => {
-  it("turns gateway bars into dated bars and drops empty ones", () => {
-    expect(toBars([{ t: Date.UTC(2026, 0, 2, 14, 30), o: 1, h: 2, l: 0.5, c: 1.5, v: 10 }, { t: 0, o: 0, h: 0, l: 0, c: 0, v: 0 }])).toEqual([
-      { date: "2026-01-02", open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 },
-    ]);
+  it("keeps the backend's dated bars and drops empty ones", () => {
+    const b = { date: "2026-01-02", open: 1, high: 2, low: 0.5, close: 1.5, volume: 10 };
+    expect(toBars([b, { ...b, date: "2026-01-03", close: 0 }])).toEqual([b]);
+    expect(toBars(undefined)).toEqual([]);
   });
 });

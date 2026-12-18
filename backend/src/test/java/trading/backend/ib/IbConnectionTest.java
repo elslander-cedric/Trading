@@ -30,8 +30,20 @@ class IbConnectionTest {
     }
 
     @Test
+    void theMarketDataRequestsAreReadOnly() {
+        var forbidden = Pattern.compile("(?i)order|exercise|transmit|fa|allocation");
+        var methods = Arrays.stream(IbMarketData.class.getDeclaredMethods())
+                .filter(m -> Modifier.isPublic(m.getModifiers()))
+                .map(m -> m.getName())
+                .sorted()
+                .toList();
+        assertEquals(List.of("contracts", "dailyBars", "scan", "scannerParameters", "search", "snapshots"), methods);
+        assertTrue(methods.stream().noneMatch(n -> forbidden.matcher(n).find()), methods.toString());
+    }
+
+    @Test
     void nothingOutsideTheConnectionCanReachIbkrsClient() {
-        for (var c : List.of(IbConnection.class, IbRequests.class, AccountFeed.class)) {
+        for (var c : List.of(IbConnection.class, IbRequests.class, AccountFeed.class, IbMarketData.class)) {
             for (var m : c.getMethods()) assertFalse(EClientSocket.class.isAssignableFrom(m.getReturnType()), c + "." + m.getName());
             for (var f : c.getDeclaredFields()) {
                 if (EClientSocket.class.isAssignableFrom(f.getType())) assertTrue(Modifier.isPrivate(f.getModifiers()), f.toString());

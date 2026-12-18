@@ -1,4 +1,5 @@
 import "server-only";
+import type { BackendBar, BackendInstrument, BackendQuote, BackendScan, BackendScanRequest } from "./market";
 import type { BackendPortfolio } from "./portfolio";
 import type { BackendStatus, IbStatus } from "./status";
 
@@ -139,4 +140,34 @@ export function newsHeadlines(conid: number, providers: string[], days: number, 
 /** The Account's totals, cash, Positions and open orders from IB Gateway. Throws when it can't. */
 export function backendPortfolio(): Promise<BackendPortfolio> {
   return client.request<BackendPortfolio>("portfolio");
+}
+
+// --- Market data for Trade Ideas. The backend paces IBKR's limits, so a call can wait in its queue. ---
+
+const MARKET_TIMEOUT_MS = 30_000;
+const HISTORY_TIMEOUT_MS = 90_000;
+
+/** Stocks and ETFs (and other listings) matching a ticker or company name, best first. */
+export function searchContracts(query: string): Promise<BackendInstrument[]> {
+  return client.request("search", { query }, MARKET_TIMEOUT_MS);
+}
+
+/** Contracts by id, in the same order; ids IBKR doesn't know are left out. At most 50. */
+export function contractDetails(conIds: number[]): Promise<BackendInstrument[]> {
+  return client.request("contracts", { conIds }, MARKET_TIMEOUT_MS);
+}
+
+/** One snapshot per contract, real-time when subscribed, else delayed or frozen. At most 50. */
+export function marketSnapshots(conIds: number[]): Promise<BackendQuote[]> {
+  return client.request("snapshots", { conIds }, MARKET_TIMEOUT_MS);
+}
+
+/** Two years of daily bars, oldest first. */
+export function dailyBarsFor(conId: number): Promise<BackendBar[]> {
+  return client.request("dailyBars", { conId }, HISTORY_TIMEOUT_MS);
+}
+
+/** One run of an IBKR market scan. */
+export function marketScan(request: BackendScanRequest): Promise<BackendScan> {
+  return client.request("scan", request, MARKET_TIMEOUT_MS);
 }

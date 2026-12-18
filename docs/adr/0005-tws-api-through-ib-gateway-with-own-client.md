@@ -16,6 +16,7 @@ A Java service in `backend/` connects to IB Gateway with IBKR's official Java cl
 ## Consequences
 
 - The free next-earnings date (Client Portal snapshot field 7686) has no TWS API equivalent without a paid Wall Street Horizon subscription, which ADR 0004 rules out. The checklist shows it as not available.
+- Snapshots ask for market data type 4 (delayed-frozen): real-time where subscribed, else delayed, else the last close. Without a real-time subscription the scanner still answers, with warning 492 that its ranking is not precise. The app shows the data type and that warning rather than buying data (ADR 0004).
 - PortfolioAnalyst (`/pa/performance`, `/pa/allocation`) has no TWS API equivalent. Time-weighted and Money-weighted Return come from the Flex history plus the live account value, and are checked against PortfolioAnalyst before the switch. Allocation shows Instrument Type, sector and currency. Region and country are dropped, because the TWS API gives no company country.
 - The daily login moves from the browser to IB Gateway's own window, still with 2FA.
 - Stage 2 (orders) and stage 3 (automation) build on this connection.

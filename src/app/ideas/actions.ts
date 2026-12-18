@@ -2,14 +2,14 @@
 
 import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
-import { GatewaySessionError, GatewayUnreachableError, gatewayGet } from "@/lib/ibkr/gateway";
-import { toInstruments, type RawSecdefEntry } from "@/lib/ideas/instruments";
+import { BackendDownError, contractDetails } from "@/lib/backend/client";
+import { GatewaySessionError, GatewayUnreachableError } from "@/lib/ibkr/gateway";
+import { toInstruments } from "@/lib/ideas/instruments";
 import { SCAN_MARKETS } from "@/lib/ideas/checklist";
-import { dailyBars, gatherChecklist, QUOTE_FIELDS, toQuote, type Checklist } from "@/lib/ideas/gather";
+import { dailyBars, gatherChecklist, quotes, type Checklist } from "@/lib/ideas/gather";
 import { chartSeries, type Quote } from "@/lib/ideas/checklist";
-import { snapshots } from "@/lib/ibkr/snapshot";
 import { runScan } from "@/lib/ideas/scanner";
-import { isMarket, isPreset, scanRequest, SCREENER_PRESETS } from "@/lib/ideas/screener";
+import { isMarket, isPreset, scanConids, scanRequest, SCREENER_PRESETS } from "@/lib/ideas/screener";
 import {
   addEvidence,
   editIdea,
@@ -30,12 +30,13 @@ import { loadPortfolio } from "@/lib/portfolio/load";
  * Server Actions for Trade Ideas. They can be reached by any POST to the app, so
  * every input is checked here, and the Instrument is always looked up again on the
  * server rather than taken from the browser. None of them sends anything to the broker.
+ * Market data comes from IB Gateway through the backend (ADR 0005); the held quantity
+ * still comes from the Client Portal gateway until the Portfolio tab moves.
  */
 
 export type SearchResult =
   | { state: "ok"; instruments: IdeaInstrument[] }
-  | { state: "logged-out" }
-  | { state: "gateway-down" }
+  | { state: "backend-down" }
   | { state: "error"; message: string };
 
 export async function searchAction(query: unknown): Promise<SearchResult> {
@@ -43,7 +44,7 @@ export async function searchAction(query: unknown): Promise<SearchResult> {
   try {
     return { state: "ok", instruments: await searchInstruments(query) };
   } catch (error) {
-    return gatewayFailure(error);
+    return searchFailure(error);
   }
 }
 
@@ -74,7 +75,7 @@ export async function saveIdeaAction(
       const context = await contextFor(instrument.conid);
       idea = newIdea({ ...parsed, instrument }, randomUUID(), now);
       if (markReady) idea = transition(idea, "ready", context, now);
-      // Freeze the Evidence as it is now. Without the gateway the idea is saved without it.
+      // Freeze the Evidence as it is now. Without IB Gateway the idea is saved without it.
       try {
         idea = addEvidence(idea, (await gatherChecklist(instrument)).evidence, now);
       } catch (error) {
@@ -124,36 +125,36 @@ export async function priceAction(conid: unknown): Promise<PriceResult> {
   const id = Number(conid);
   if (!Number.isInteger(id) || id <= 0) return { ok: false, message: "Not a valid Instrument." };
   try {
-    await gatewayGet("/iserver/accounts");
-    const [row] = await snapshots([id], QUOTE_FIELDS);
-    return { ok: true, quote: toQuote(row), chart: chartSeries(await dailyBars(id)) };
+    const [byConid, bars] = await Promise.all([quotes([id]), dailyBars(id)]);
+    return { ok: true, quote: byConid.get(id) ?? null, chart: chartSeries(bars) };
   } catch (error) {
     return failure(error);
   }
 }
 
 export type ScreenerRow = { instrument: IdeaInstrument; last: number | null; changePct: number | null };
-export type ScreenerResult = { ok: true; rows: ScreenerRow[]; availability: string | null } | { ok: false; message: string };
+/** `precise` is false when IBKR warned that, without real-time data for the market, the scan is not exact. */
+export type ScreenerResult = { ok: true; rows: ScreenerRow[]; availability: string | null; precise: boolean } | { ok: false; message: string };
 
 /** Runs a screener preset on one market. Results are Stocks and ETFs only, in the scanner's order. */
 export async function screenerAction(preset: unknown, market: unknown, minPrice: unknown, minAvgVolume: unknown): Promise<ScreenerResult> {
   if (!isPreset(preset) || !isMarket(market)) return { ok: false, message: "Choose a preset and a market." };
   try {
-    await gatewayGet("/iserver/accounts");
     const request = scanRequest(SCREENER_PRESETS[preset].scanType, SCAN_MARKETS[market], {
       minPrice: price(minPrice),
       minAvgVolume: price(minAvgVolume),
     });
-    const conids = (await runScan(request)).slice(0, 25);
-    if (conids.length === 0) return { ok: true, rows: [], availability: null };
-    const raw = await gatewayGet<{ secdef?: RawSecdefEntry[] }>(`/trsrv/secdef?conids=${conids.join(",")}`);
-    const instruments = toInstruments(conids, raw.secdef ?? []);
-    const quotes = new Map((await snapshots(instruments.map((i) => i.conid), QUOTE_FIELDS, ["31"])).map((r) => [Number(r.conid), toQuote(r)]));
+    const scan = await runScan(request);
+    const conids = scanConids(scan).slice(0, 25);
+    if (conids.length === 0) return { ok: true, rows: [], availability: null, precise: scan.precise };
+    const instruments = toInstruments(await contractDetails(conids));
+    const byConid = await quotes(instruments.map((i) => i.conid));
     const rows = instruments.map((instrument) => {
-      const q = quotes.get(instrument.conid);
+      const q = byConid.get(instrument.conid);
       return { instrument, last: q?.last ?? null, changePct: q?.changePct ?? null };
     });
-    return { ok: true, rows, availability: quotes.values().next().value?.availability ?? null };
+    const availability = [...byConid.values()].find((q) => q?.availability)?.availability ?? null;
+    return { ok: true, rows, availability, precise: scan.precise };
   } catch (error) {
     return failure(error);
   }
@@ -178,8 +179,7 @@ export async function transitionAction(id: unknown, to: unknown): Promise<SaveRe
 
 async function lookUpInstrument(conid: number): Promise<IdeaInstrument | null> {
   if (!Number.isInteger(conid) || conid <= 0) return null;
-  const raw = await gatewayGet<{ secdef?: RawSecdefEntry[] }>(`/trsrv/secdef?conids=${conid}`);
-  return toInstruments([conid], raw.secdef ?? [])[0] ?? null;
+  return toInstruments(await contractDetails([conid]))[0] ?? null;
 }
 
 /** The held quantity, or null when the Account can't be read. */
@@ -212,14 +212,14 @@ function price(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value < 1e9 ? value : null;
 }
 
-function gatewayFailure(error: unknown): SearchResult {
-  if (error instanceof GatewaySessionError) return { state: "logged-out" };
-  if (error instanceof GatewayUnreachableError) return { state: "gateway-down" };
+function searchFailure(error: unknown): SearchResult {
+  if (error instanceof BackendDownError) return { state: "backend-down" };
   return { state: "error", message: error instanceof Error ? error.message : String(error) };
 }
 
 function failure(error: unknown): { ok: false; message: string } {
   if (error instanceof IdeaRuleError) return { ok: false, message: error.message };
+  if (error instanceof BackendDownError) return { ok: false, message: "The trading backend is not running. Start it with scripts/start.sh." };
   if (error instanceof GatewaySessionError) return { ok: false, message: "The Gateway Session is not logged in." };
   if (error instanceof GatewayUnreachableError) return { ok: false, message: "The IBKR gateway is not running." };
   return { ok: false, message: error instanceof Error ? error.message : String(error) };
