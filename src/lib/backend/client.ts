@@ -126,8 +126,15 @@ class BackendClient {
   }
 }
 
-// One client per server process, kept across hot reloads in development.
-const client = ((globalThis as { __backend?: BackendClient }).__backend ??= new BackendClient());
+// One client per server process, kept across hot reloads in development. A client made by an
+// older version of this file (before a reload changed the class) is replaced: it would lack
+// newer members, such as the order event listeners. Its socket is closed first.
+const cache = globalThis as { __backend?: unknown };
+if (!(cache.__backend instanceof BackendClient)) {
+  (cache.__backend as { socket?: WebSocket | null } | undefined)?.socket?.close();
+  cache.__backend = new BackendClient();
+}
+const client = cache.__backend as BackendClient;
 
 export function backendRequest<T>(type: string, params?: Record<string, unknown>): Promise<T> {
   return client.request<T>(type, params);
