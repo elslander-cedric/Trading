@@ -79,7 +79,7 @@ The Performance tab's **Costs & charges** reads commissions, transaction taxes a
 
 Without it, the summary still works and says that exchange and regulatory fees are included in commissions. Transaction taxes such as the TOB come from the Trades section's `taxes` field, which "all fields" already includes; they show only when IBKR collected them.
 
-The local cache moved to version 2 to keep `taxes` and Commission Details. Years cached in the older format stay on screen and are fetched again once in the background.
+The local cache moved to version 2, then 3 (step 6), to keep `taxes`, Commission Details and the new fields. Years cached in the older format stay on screen and are fetched again once in the background.
 
 ## 6. Add Transaction Fees for Year Statements
 
@@ -98,3 +98,13 @@ The cached past years (`.cache/flex/`) did not keep these fields, so the cache v
 ## 7. CSV export
 
 The CSV downloads (Trades and Income tabs) need nothing more than step 4: Executions come from **Trades**, Cash Movements from **Cash Transactions** with all types ticked. The Cash Movements' Description column is Flex's `description` field, which "all fields" includes. Years cached before the export existed were stored without it, so their Description stays empty; delete `.cache/flex/<year>.json` to fetch a year again with it.
+
+## 8. Add Open Positions for projected dividends
+
+The Income tab's projected dividends need today's quantity and value of each holding. They come from IB Gateway when it is logged in to the same Account as the Flex report. When it is not (for instance on the Paper Account), the app reads them from the report's **Open Positions** section instead:
+
+1. In **Flex Queries**, edit `trading-app-ytd`.
+2. Under **Sections**, add **Open Positions** and select **all fields**. If it asks for a level of detail, choose **Summary**. The app reads `conid`, `symbol`, `assetCategory`, `currency`, `position`, `positionValue` and `fxRateToBase`, and ignores Lot rows.
+3. Save. The Query ID stays the same.
+
+Without it, the projection still works from the Flex history, but repeats each last payment as it was and shows no yield. The per-share amount comes from the **Cash Transactions** `description` field, which "all fields" already includes.

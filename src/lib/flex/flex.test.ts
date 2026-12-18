@@ -193,6 +193,7 @@ describe("the days of a report", () => {
     expect(d.priorPeriodPositions).toHaveLength(1);
     expect(d.conversionRates).toEqual({ USD: 0.86351 });
     expect(d.commissionDetails).toBeUndefined();
+    expect(d.openPositions).toBeUndefined();
   });
 
   const withDetails = (section: string) => `<FlexQueryResponse queryName="trading-app-ytd" type="AF">
@@ -250,5 +251,29 @@ describe("currentYearRange", () => {
 
   it("covers last year on 1 January, when this year has no statement yet", () => {
     expect(currentYearRange(new Date("2027-01-01T10:00:00Z"))).toEqual({ from: "20260101", to: "20261231" });
+  });
+});
+
+describe("the Open Positions section", () => {
+  const withOpen = (section: string) => `<FlexQueryResponse queryName="trading-app-ytd" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U1" fromDate="20261217" toDate="20261217" period="" whenGenerated="20261218;050000">
+${section}
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>`;
+
+  it("reads Open Positions at summary level, and tells an empty section from a missing one", () => {
+    const r = parseFlexReply(
+      withOpen(`<OpenPositions>
+<OpenPosition levelOfDetail="SUMMARY" conid="1" symbol="IUSA" currency="EUR" assetCategory="STK" position="10" markPrice="50" positionValue="500" />
+<OpenPosition levelOfDetail="LOT" conid="1" symbol="IUSA" currency="EUR" assetCategory="STK" position="4" />
+</OpenPositions>`),
+    );
+    if (r.kind !== "report") throw new Error("expected a report");
+    expect(r.days[0].openPositions).toEqual([expect.objectContaining({ symbol: "IUSA", position: "10", positionValue: "500" })]);
+    const empty = parseFlexReply(withOpen("<OpenPositions />"));
+    if (empty.kind !== "report") throw new Error("expected a report");
+    expect(empty.days[0].openPositions).toEqual([]);
   });
 });

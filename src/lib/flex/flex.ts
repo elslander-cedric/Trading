@@ -25,6 +25,8 @@ export type FlexDay = {
   conversionRates: Record<string, number>;
   /** Commission Details: each trade's commission split into broker, exchange and regulatory parts. Undefined when the query lacks the section. */
   commissionDetails?: Attrs[];
+  /** The Open Positions section at the day's end; undefined when the query does not include it. */
+  openPositions?: Attrs[];
 };
 
 export type FlexReply =
@@ -61,7 +63,7 @@ const parser = new XMLParser({
   attributeNamePrefix: "",
   parseAttributeValue: false,
   parseTagValue: false,
-  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate", "UnbundledCommissionDetail", "TransactionTax"].includes(name),
+  isArray: (name) => ["FlexStatement", "Trade", "CashTransaction", "PriorPeriodPosition", "ConversionRate", "UnbundledCommissionDetail", "TransactionTax", "OpenPosition"].includes(name),
 });
 
 type RawStatement = {
@@ -76,6 +78,8 @@ type RawStatement = {
   ConversionRates?: { ConversionRate?: Attrs[] };
   /** An empty section arrives as "". */
   UnbundledCommissionDetails?: { UnbundledCommissionDetail?: Attrs[] } | "";
+  /** An empty section parses as "" rather than an object. */
+  OpenPositions?: { OpenPosition?: Attrs[] } | "";
 };
 
 /** Cash transactions can come both as a SUMMARY and a DETAIL row; keep one of each. */
@@ -95,6 +99,9 @@ function toDay(s: RawStatement): FlexDay {
     ...(s.UnbundledCommissionDetails !== undefined && {
       commissionDetails: (s.UnbundledCommissionDetails || {}).UnbundledCommissionDetail ?? [],
     }),
+    ...(s.OpenPositions === undefined
+      ? {}
+      : { openPositions: ((s.OpenPositions || {}).OpenPosition ?? []).filter((r) => !r.levelOfDetail || r.levelOfDetail === "SUMMARY") }),
   };
 }
 

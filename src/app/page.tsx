@@ -12,6 +12,7 @@ import { YearStatementsSection } from "./TaxSection";
 import { BackendStatusLine } from "./BackendStatus";
 import { CostsSection } from "./CostsSection";
 import { ExportSection } from "./ExportSection";
+import { DividendProjectionSection } from "./DividendProjectionSection";
 import { TradingModeHeader } from "./TradingModeHeader";
 
 const REFRESH_SECONDS = 15;
@@ -139,6 +140,9 @@ export default function Page() {
                 </Suspense>
                 <Suspense fallback={null}>
                   <ExportSection kinds={["cash-movements"]} />
+                </Suspense>
+                <Suspense fallback={loading("projected dividends")}>
+                  <DividendProjectionSection />
                 </Suspense>
               </div>
             ),
