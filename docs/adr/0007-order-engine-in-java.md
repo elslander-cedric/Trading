@@ -37,6 +37,16 @@ ADR 0006 is applied as written, with these additions on the safe side: shares al
 
 The limit is in one currency, but orders are in the contract's. IBKR reports exchange rates only for currencies the Account holds, and the paper account, with EUR only, had none for USD. The backend then asks IBKR's IDEALPRO forex pair, which needs a forex market data package the account didn't have (IBKR 10089 for quotes, 162 for history). So `orders.properties` can also give a currency its own limit, such as `orderValueLimit.USD=5500`: an order in USD is then held to that, with no conversion. An order in a currency with neither a rate nor its own limit is refused.
 
+## Checked on the Paper Account (2026-12-18)
+
+On DUR401751 through IB Gateway on 4002, client id 21:
+
+- IB Gateway's "Read-Only API" setting refuses even a What-if Check, with IBKR error 321 ("The API interface is currently in Read-Only mode"). It had to be off for the paper login.
+- A What-if Check comes back as two openOrder callbacks: the first carries only IBKR's warning that a limit far from the reference price may be rejected, the second the margin and commission. The backend waits for the figures and keeps the warning. BUY 10 AAPL LMT 300: initial margin +1,016.82 EUR, maintenance +924.38 EUR, commission 1.00 USD.
+- BUY 1 AAPL LMT 200 (market about 329) was submitted as order 8 and went PendingSubmit, then PreSubmitted; openOrders listed it with the journal id as orderRef. Cancelling gave Cancelled and IBKR notice 202 "Order Canceled - reason:". Each step landed in its Order Journal file.
+- A 330/340 call vertical on AAPL 2027-01-08 at a 4.00 debit: Max Loss 400 USD, initial margin +404.68 EUR, commission given as a range, 0.97 to 3.03 USD. With two calls sold for one bought, it was refused: "Naked short call: covering it needs 100 shares of AAPL; the Account holds 0."
+- A sold 335 call and a sold 335 put alone were refused (no shares; 33,500 USD cash needed, 0 held), and a market order was refused as not a limit order, all before reaching IBKR.
+
 ## Considered Options
 
 - Guards in TypeScript in the Next.js server: rejected. Java owns IBKR access (ADR 0005); a guard in front of the only class that can place orders can't be bypassed by another route.

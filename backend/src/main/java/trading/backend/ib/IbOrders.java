@@ -60,6 +60,8 @@ public final class IbOrders {
     private int nextOrderId = -1;
     private int nextDetailsId = FIRST_DETAILS_ID;
     private final Map<Integer, CompletableFuture<WhatIf>> whatIfs = new ConcurrentHashMap<>();
+    /** A What-if answer without figures yet, kept for its warning. */
+    private final Map<Integer, WhatIf> whatIfPartial = new ConcurrentHashMap<>();
     private final Map<Integer, List<ContractDetails>> detailItems = new ConcurrentHashMap<>();
     private final Map<Integer, CompletableFuture<List<ContractDetails>>> detailRequests = new ConcurrentHashMap<>();
     private final Map<Integer, ContractInfo> contractCache = new ConcurrentHashMap<>();
@@ -136,13 +138,22 @@ public final class IbOrders {
             return CompletableFuture.failedFuture(e);
         }
         order.whatIf(true);
-        var future = new CompletableFuture<WhatIf>().orTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        var future = new CompletableFuture<WhatIf>();
         synchronized (this) {
             if (!client.isConnected()) return notConnected();
             if (nextOrderId < 0) return CompletableFuture.failedFuture(new IllegalStateException("IB Gateway has not given an order id yet."));
             id = nextOrderId++;
             whatIfs.put(id, future);
-            future.whenComplete((v, e) -> whatIfs.remove(id));
+            future.whenComplete((v, e) -> {
+                whatIfs.remove(id);
+                whatIfPartial.remove(id);
+            });
+            // Without figures in time, the answer without them is still IBKR's answer.
+            CompletableFuture.delayedExecutor(TIMEOUT_SECONDS, TimeUnit.SECONDS).execute(() -> {
+                var partial = whatIfPartial.get(id);
+                if (partial != null) future.complete(partial);
+                else future.completeExceptionally(new java.util.concurrent.TimeoutException());
+            });
             client.placeOrder(id, contract, order);
         }
         return future;
@@ -243,8 +254,14 @@ public final class IbOrders {
 
     void onOpenOrder(int orderId, Contract contract, Order order, OrderState state) {
         if (order.whatIf()) {
+            // IBKR may answer twice: first a warning alone, then the margin and commission.
             var f = whatIfs.get(orderId);
-            if (f != null) f.complete(whatIfOf(state));
+            if (f == null) return;
+            var answer = whatIfOf(state);
+            var earlier = whatIfPartial.get(orderId);
+            if (earlier != null && answer.warning() == null) answer = withWarning(answer, earlier.warning());
+            if (hasFigures(answer)) f.complete(answer);
+            else whatIfPartial.put(orderId, answer);
             return;
         }
         var l = listener;
@@ -336,9 +353,18 @@ public final class IbOrders {
 
     static WhatIf whatIfOf(OrderState s) {
         return new WhatIf(s.getStatus(), number(s.initMarginChange()), number(s.maintMarginChange()), number(s.equityWithLoanChange()),
-                number(s.initMarginAfter()), number(s.maintMarginAfter()), s.marginCurrency(),
+                number(s.initMarginAfter()), number(s.maintMarginAfter()), blankToNull(s.marginCurrency()),
                 AccountBook.known(s.commissionAndFees()), AccountBook.known(s.minCommissionAndFees()), AccountBook.known(s.maxCommissionAndFees()),
-                s.commissionAndFeesCurrency(), s.warningText() == null || s.warningText().isBlank() ? null : s.warningText());
+                blankToNull(s.commissionAndFeesCurrency()), s.warningText() == null || s.warningText().isBlank() ? null : s.warningText());
+    }
+
+    static boolean hasFigures(WhatIf w) {
+        return w.initMarginChange() != null || w.maintMarginChange() != null || w.commission() != null;
+    }
+
+    static WhatIf withWarning(WhatIf w, String warning) {
+        return new WhatIf(w.status(), w.initMarginChange(), w.maintMarginChange(), w.equityWithLoanChange(), w.initMarginAfter(), w.maintMarginAfter(),
+                w.marginCurrency(), w.commission(), w.minCommission(), w.maxCommission(), w.commissionCurrency(), warning);
     }
 
     /** IBKR's margin fields are strings; Double.MAX_VALUE or blank means "not given". */
@@ -349,6 +375,10 @@ public final class IbOrders {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private static String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v;
     }
 
     private static double toDouble(Decimal d) {

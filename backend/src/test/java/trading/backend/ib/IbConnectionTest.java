@@ -98,6 +98,15 @@ class IbConnectionTest {
     }
 
     @Test
+    void aWhatIfWaitsForIbkrsFiguresAndKeepsTheEarlierWarning() {
+        var warningOnly = new trading.backend.orders.WhatIf("PreSubmitted", null, null, null, null, null, null, null, null, null, null, "limit far away");
+        assertFalse(IbOrders.hasFigures(warningOnly));
+        var figures = new trading.backend.orders.WhatIf("PreSubmitted", 1016.73, 924.3, 0.0, 1016.73, 924.3, "EUR", 1.0, null, null, "USD", null);
+        assertTrue(IbOrders.hasFigures(figures));
+        assertEquals("limit far away", IbOrders.withWarning(figures, warningOnly.warning()).warning());
+    }
+
+    @Test
     void readsIbkrsWhatIfNumbers() {
         assertEquals(1234.5, IbOrders.number("1234.5"));
         assertEquals(null, IbOrders.number(String.valueOf(Double.MAX_VALUE)));
