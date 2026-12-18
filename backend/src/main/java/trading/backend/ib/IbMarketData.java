@@ -59,10 +59,12 @@ public final class IbMarketData {
     /** IBKR ends a snapshot within 11 seconds. */
     private static final long SNAPSHOT_SECONDS = 12;
     /**
-     * Option snapshots often run the full 11 seconds; once the quote and the model Greeks are in,
-     * one is ended after this much longer for stragglers such as the last price.
+     * Option snapshots often run the full 11 seconds. Once bid and ask are in, one is ended this
+     * much later, for stragglers such as the last price and the model Greeks...
      */
     private static final long OPTION_SETTLE_MILLIS = 1_000;
+    /** ...or, while the model Greeks are still missing, this much later again. Some never come. */
+    private static final long OPTION_GREEKS_MILLIS = 2_000;
     private static final long LOOKUP_SECONDS = 10;
     private static final String OPTION_SNAPSHOT = "option snapshot";
     private static final long HISTORY_SECONDS = 60;
@@ -364,10 +366,14 @@ public final class IbMarketData {
 
     /** Ends an option snapshot soon after it has what the chain needs, rather than after IBKR's 11 seconds. */
     private void settleOption(int id, Pending p) {
-        if (!OPTION_SNAPSHOT.equals(p.what) || p.settling || !p.option.hasEssentials()) return;
+        if (!OPTION_SNAPSHOT.equals(p.what) || p.settling || !p.option.hasQuote()) return;
         p.settling = true;
-        CompletableFuture.delayedExecutor(OPTION_SETTLE_MILLIS, TimeUnit.MILLISECONDS).execute(() -> {
+        Runnable end = () -> {
             if (p.future.complete(p.partial.apply(p))) send(() -> client.cancelMktData(id));
+        };
+        CompletableFuture.delayedExecutor(OPTION_SETTLE_MILLIS, TimeUnit.MILLISECONDS).execute(() -> {
+            if (p.option.hasModel()) end.run();
+            else CompletableFuture.delayedExecutor(OPTION_GREEKS_MILLIS, TimeUnit.MILLISECONDS).execute(end);
         });
     }
 

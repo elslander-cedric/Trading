@@ -112,10 +112,15 @@ public final class OptionMapping {
             computations.put(field, new double[] {impliedVol, delta, gamma, vega, theta, undPrice});
         }
 
-        /** True once bid, ask and IBKR's model computation are in: all the chain needs. */
-        boolean hasEssentials() {
+        /** True once bid and ask are in. */
+        boolean hasQuote() {
             var q = prices.build(0);
-            return q.bid() != null && q.ask() != null && (computations.containsKey(13) || computations.containsKey(83));
+            return q.bid() != null && q.ask() != null;
+        }
+
+        /** True once IBKR's model computation (real-time or delayed) is in. */
+        boolean hasModel() {
+            return computations.containsKey(13) || computations.containsKey(83);
         }
 
         OptionQuote build(int conId) {

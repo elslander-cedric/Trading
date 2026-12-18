@@ -96,14 +96,15 @@ class OptionMappingTest {
     }
 
     @Test
-    void anOptionSnapshotHasWhatTheChainNeedsOnceQuoteAndModelAreIn() {
+    void tellsWhenAnOptionSnapshotHasItsQuoteAndItsModel() {
         var q = new OptionMapping.OptionQuoteBuilder();
         q.tick(66, 4.10);
         q.computation(80, 0.31, 0.52, 0.03, 0.20, -0.08, 684.0);
-        assertEquals(false, q.hasEssentials());
+        assertEquals(false, q.hasQuote());
+        assertEquals(false, q.hasModel());
         q.tick(67, 4.30);
-        assertEquals(false, q.hasEssentials());
+        assertEquals(true, q.hasQuote());
         q.computation(83, 0.30, 0.50, 0.03, 0.21, -0.07, 684.5);
-        assertEquals(true, q.hasEssentials());
+        assertEquals(true, q.hasModel());
     }
 }
