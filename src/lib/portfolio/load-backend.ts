@@ -5,8 +5,8 @@ import { buildPortfolioFromBackend, type BackendPortfolioView } from "./from-bac
 
 /**
  * The Portfolio from IB Gateway, through the Java backend (ADR 0005): the Account status,
- * the Overview, Positions, Ideas and Rebalance tabs. Performance and Allocation still
- * come from PortfolioAnalyst on the Client Portal gateway (load-analytics.ts).
+ * the Overview, Positions, Ideas and Rebalance tabs. Performance and Allocation build on
+ * it in load-analytics.ts.
  */
 export type BackendPortfolioResult =
   | ({ state: "ok"; loadedAt: Date; accountTime: string | null } & BackendPortfolioView)

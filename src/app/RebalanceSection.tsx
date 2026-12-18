@@ -8,7 +8,8 @@ export async function RebalanceSection() {
   await connection();
   const result = await loadPortfolioFromBackend();
   if (result.state !== "ok") {
-    return <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">Needs IB Gateway through the trading backend. See the banner above.</p>;
+    const why = result.state === "backend-down" ? "The trading backend is not running." : `IB Gateway could not provide the Account: ${result.reason}`;
+    return <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">{why} See the line under the Account status.</p>;
   }
 
   const p = result.portfolio;
