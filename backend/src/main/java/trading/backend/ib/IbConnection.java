@@ -1,9 +1,14 @@
 package trading.backend.ib;
 
+import com.ib.client.Contract;
+import com.ib.client.ContractDetails;
+import com.ib.client.Decimal;
 import com.ib.client.DefaultEWrapper;
 import com.ib.client.EClientSocket;
 import com.ib.client.EJavaSignal;
 import com.ib.client.EReader;
+import com.ib.client.Order;
+import com.ib.client.OrderState;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -147,8 +152,74 @@ public final class IbConnection {
                 case CONNECTION_RESTORED -> update(status.withState("connected", now(), errorMsg));
                 case NOT_CONNECTED -> { /* ensureConnected reports this with a clearer message */ }
                 case FARM_STATUS -> log.debug("IB Gateway notice {}: {}", errorCode, errorMsg);
-                case REQUEST_ERROR -> log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
+                case REQUEST_ERROR -> {
+                    if (!requests.account().onError(id, errorCode, errorMsg)) log.warn("IB Gateway error {} on request {}: {}", errorCode, id, errorMsg);
+                }
             }
+        }
+
+        // --- The Account feed (AccountFeed) ---
+
+        @Override
+        public void updateAccountValue(String key, String value, String currency, String accountName) {
+            requests.account().onAccountValue(key, value, currency, accountName);
+        }
+
+        @Override
+        public void updatePortfolio(Contract contract, Decimal position, double marketPrice, double marketValue,
+                double averageCost, double unrealizedPNL, double realizedPNL, String accountName) {
+            requests.account().onPortfolio(contract, position, marketPrice, marketValue, averageCost, unrealizedPNL, accountName);
+        }
+
+        @Override
+        public void updateAccountTime(String timeStamp) {
+            requests.account().onAccountTime(timeStamp);
+        }
+
+        @Override
+        public void accountDownloadEnd(String accountName) {
+            requests.account().onAccountDownloadEnd(accountName);
+        }
+
+        @Override
+        public void pnl(int reqId, double dailyPnL, double unrealizedPnL, double realizedPnL) {
+            requests.account().onPnl(reqId, dailyPnL);
+        }
+
+        @Override
+        public void pnlSingle(int reqId, Decimal pos, double dailyPnL, double unrealizedPnL, double realizedPnL, double value) {
+            requests.account().onPnlSingle(reqId, dailyPnL, value);
+        }
+
+        @Override
+        public void tickOptionComputation(int tickerId, int field, int tickAttrib, double impliedVol, double delta,
+                double optPrice, double pvDividend, double gamma, double vega, double theta, double undPrice) {
+            requests.account().onOptionComputation(tickerId, field, impliedVol, delta, gamma, vega, theta);
+        }
+
+        @Override
+        public void marketDataType(int reqId, int marketDataType) {
+            requests.account().onMarketDataType(reqId, marketDataType);
+        }
+
+        @Override
+        public void contractDetails(int reqId, ContractDetails contractDetails) {
+            requests.account().onContractDetails(reqId, contractDetails);
+        }
+
+        @Override
+        public void contractDetailsEnd(int reqId) {
+            requests.account().onContractDetailsEnd(reqId);
+        }
+
+        @Override
+        public void openOrder(int orderId, Contract contract, Order order, OrderState orderState) {
+            requests.account().onOpenOrder(contract, order, orderState.getStatus());
+        }
+
+        @Override
+        public void openOrderEnd() {
+            requests.account().onOpenOrderEnd();
         }
     }
 }

@@ -20,13 +20,18 @@ class IbConnectionTest {
                 .filter(m -> Modifier.isPublic(m.getModifiers()))
                 .map(m -> m.getName())
                 .toList();
-        assertEquals(List.of("currentTime"), methods);
+        assertEquals(List.of("account", "currentTime"), methods.stream().sorted().toList());
         assertTrue(methods.stream().noneMatch(n -> forbidden.matcher(n).find()), methods.toString());
+        var feed = Arrays.stream(AccountFeed.class.getDeclaredMethods())
+                .filter(m -> Modifier.isPublic(m.getModifiers()))
+                .map(m -> m.getName())
+                .toList();
+        assertEquals(List.of("snapshot"), feed);
     }
 
     @Test
     void nothingOutsideTheConnectionCanReachIbkrsClient() {
-        for (var c : List.of(IbConnection.class, IbRequests.class)) {
+        for (var c : List.of(IbConnection.class, IbRequests.class, AccountFeed.class)) {
             for (var m : c.getMethods()) assertFalse(EClientSocket.class.isAssignableFrom(m.getReturnType()), c + "." + m.getName());
             for (var f : c.getDeclaredFields()) {
                 if (EClientSocket.class.isAssignableFrom(f.getType())) assertTrue(Modifier.isPrivate(f.getModifiers()), f.toString());

@@ -15,10 +15,17 @@ public final class IbRequests {
     private static final long TIMEOUT_SECONDS = 10;
 
     private final EClientSocket client;
+    private final AccountFeed account;
     private CompletableFuture<Long> pendingTime;
 
     IbRequests(EClientSocket client) {
         this.client = client;
+        this.account = new AccountFeed(client);
+    }
+
+    /** The Account's totals, cash, Positions and open orders (read-only subscriptions). */
+    public AccountFeed account() {
+        return account;
     }
 
     /** IB Gateway's clock, in epoch seconds. Doubles as a round-trip check. */
@@ -38,6 +45,7 @@ public final class IbRequests {
     }
 
     synchronized void onDisconnected() {
+        account.onDisconnected();
         if (pendingTime != null) pendingTime.completeExceptionally(new IllegalStateException("IB Gateway disconnected."));
     }
 }
