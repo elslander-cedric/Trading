@@ -105,27 +105,29 @@ public final class OrderGuards {
         refusals.addAll(risk.refusals);
 
         String currency = contracts.isEmpty() ? null : contracts.get(0).currency();
+        var applied = currency == null ? null : settings.limitFor(currency);
+        Double limitValue = applied == null ? settings.orderValueLimit() : applied.getValue();
+        String limitCurrency = applied == null ? settings.limitCurrency() : applied.getKey();
         Double valueInLimit = null, lossInLimit = null;
-        if (settings.orderValueLimit() != null && currency != null && (risk.value != null || risk.maxLoss != null)) {
-            Double rate = rate(account, currency, settings.limitCurrency());
+        if (applied != null && (risk.value != null || risk.maxLoss != null)) {
+            Double rate = rate(account, currency, limitCurrency);
             if (rate == null) {
-                refusals.add("No exchange rate from " + currency + " to " + settings.limitCurrency() + " yet, so the Order Value Limit can't be checked.");
+                refusals.add("No exchange rate from " + currency + " to " + limitCurrency + ", so the Order Value Limit can't be checked. Set orderValueLimit."
+                        + currency + " in " + OrderSettings.FILE_NAME + " to give " + currency + " orders their own limit.");
             } else {
                 if (risk.value != null) valueInLimit = round(risk.value * rate);
                 if (risk.maxLoss != null) lossInLimit = round(risk.maxLoss * rate);
-                if (valueInLimit != null && valueInLimit > settings.orderValueLimit()) {
-                    refusals.add("The order's value, " + money(valueInLimit, settings.limitCurrency()) + ", is above the Order Value Limit of "
-                            + money(settings.orderValueLimit(), settings.limitCurrency()) + ".");
+                if (valueInLimit != null && valueInLimit > limitValue) {
+                    refusals.add("The order's value, " + money(valueInLimit, limitCurrency) + ", is above the Order Value Limit of " + money(limitValue, limitCurrency) + ".");
                 }
-                if (lossInLimit != null && lossInLimit > settings.orderValueLimit()) {
-                    refusals.add("The Max Loss, " + money(lossInLimit, settings.limitCurrency()) + ", is above the Order Value Limit of "
-                            + money(settings.orderValueLimit(), settings.limitCurrency()) + ".");
+                if (lossInLimit != null && lossInLimit > limitValue) {
+                    refusals.add("The Max Loss, " + money(lossInLimit, limitCurrency) + ", is above the Order Value Limit of " + money(limitValue, limitCurrency) + ".");
                 }
             }
         }
         return new Assessment(risk.kind, describe(ticket, contracts), currency,
                 risk.value == null ? null : round(risk.value), risk.maxLoss == null ? null : round(risk.maxLoss),
-                settings.orderValueLimit(), settings.limitCurrency(), valueInLimit, lossInLimit, List.copyOf(refusals));
+                limitValue, limitCurrency, valueInLimit, lossInLimit, List.copyOf(refusals));
     }
 
     // --- Defined Risk ---

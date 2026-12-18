@@ -48,4 +48,21 @@ class OrderHandlersTest {
         assertThrows(IllegalArgumentException.class, () -> ticket("{\"action\":\"BUY\",\"quantity\":1,\"legs\":[{\"conId\":1,\"action\":\"BUY\",\"ratio\":1}]}"));
         assertThrows(IllegalArgumentException.class, () -> ticket("{\"action\":\"BUY\",\"quantity\":1,\"conId\":1,\"tradeIdeaId\":\"../x\"}"));
     }
+
+    @Test
+    void acceptsTheComboBuildersDraft() throws Exception {
+        var t = ticket("{\"timeInForce\":\"DAY\",\"combo\":{\"underlying\":{\"conid\":756733,\"symbol\":\"SPY\",\"currency\":\"USD\"},"
+                + "\"tradingClass\":\"SPY\",\"multiplier\":100,\"quantity\":2,\"limitPrice\":-1.25,\"cover\":{\"shares\":0,\"cash\":0},"
+                + "\"legs\":[{\"conid\":1,\"action\":\"SELL\",\"right\":\"P\",\"strike\":600,\"expiry\":\"2027-01-15\",\"ratio\":1},"
+                + "{\"conid\":2,\"action\":\"BUY\",\"right\":\"P\",\"strike\":590,\"expiry\":\"2027-01-15\",\"ratio\":1}]}}");
+        assertEquals(new OrderTicket("BUY", 2, "LMT", -1.25, "DAY", null, List.of(new OrderTicket.Leg(1, "SELL", 1), new OrderTicket.Leg(2, "BUY", 1)), null), t);
+    }
+
+    @Test
+    void aOneLegDraftIsAPlainOptionOrder() throws Exception {
+        var sold = ticket("{\"combo\":{\"quantity\":3,\"limitPrice\":-2.5,\"legs\":[{\"conid\":9,\"action\":\"SELL\",\"ratio\":1}]}}");
+        assertEquals(new OrderTicket("SELL", 3, "LMT", 2.5, "DAY", 9, null, null), sold);
+        var bought = ticket("{\"combo\":{\"quantity\":1,\"limitPrice\":4.0,\"legs\":[{\"conid\":9,\"action\":\"BUY\",\"ratio\":1}]}}");
+        assertEquals(new OrderTicket("BUY", 1, "LMT", 4.0, "DAY", 9, null, null), bought);
+    }
 }

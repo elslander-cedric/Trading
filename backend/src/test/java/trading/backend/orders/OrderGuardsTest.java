@@ -73,6 +73,18 @@ class OrderGuardsTest {
         assertTrue(refusedWith(assess(limit("BUY", 1, 10, 7), List.of(jpy), account(List.of()), List.of()), "No exchange rate from JPY to EUR"));
     }
 
+    @Test
+    void anOrderInACurrencyWithItsOwnLimitNeedsNoRate() {
+        var jpy = new ContractInfo(7, "STK", "SONY", "SONY", "JPY", "SMART", 1, null, 0, null, 0, null);
+        var settings = new OrderSettings(5000.0, "EUR", false, null, java.util.Map.of("EUR", 5000.0, "JPY", 800_000.0));
+        var ok = OrderGuards.assess(limit("BUY", 100, 3000, 7), List.of(jpy), account(List.of()), List.of(), settings);
+        assertTrue(ok.passed(), ok.refusals().toString());
+        assertEquals("JPY", ok.limitCurrency());
+        assertEquals(300_000.0, ok.orderValueInLimit());
+        var over = OrderGuards.assess(limit("BUY", 300, 3000, 7), List.of(jpy), account(List.of()), List.of(), settings);
+        assertTrue(refusedWith(over, "above the Order Value Limit of 800,000.00 JPY"));
+    }
+
     // --- Stocks and ETFs ---
 
     @Test

@@ -5,7 +5,9 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
@@ -17,16 +19,27 @@ import java.util.regex.Pattern;
  * <pre>
  * orderValueLimit=5000
  * orderValueLimitCurrency=EUR
+ * orderValueLimit.USD=5500
  * allowLiveAccount=false
  * </pre>
+ *
+ * An order in a currency with its own limit (`orderValueLimit.USD`) is held to that, with no
+ * conversion. Any other order is converted to the main limit's currency at IBKR's rate, and
+ * refused when IBKR has none: it gives rates only for currencies the Account holds, and a
+ * forex quote needs market data the account may not have.
  *
  * @param orderValueLimit  the most one order may be worth, and the most its Max Loss may be;
  *                         null when not set
  * @param limitCurrency    the currency of that limit, e.g. EUR
  * @param allowLiveAccount true only when the file says so: lifts the live-account lock
  * @param problem          why the limit is missing, for the error message; null when it is set
+ * @param currencyLimits   limits for orders in one currency, by currency
  */
-public record OrderSettings(Double orderValueLimit, String limitCurrency, boolean allowLiveAccount, String problem) {
+public record OrderSettings(Double orderValueLimit, String limitCurrency, boolean allowLiveAccount, String problem, Map<String, Double> currencyLimits) {
+
+    public OrderSettings(Double orderValueLimit, String limitCurrency, boolean allowLiveAccount, String problem) {
+        this(orderValueLimit, limitCurrency, allowLiveAccount, problem, Map.of());
+    }
 
     public static final String FILE_NAME = "orders.properties";
     private static final Pattern CURRENCY = Pattern.compile("[A-Z]{3}");
@@ -66,6 +79,25 @@ public record OrderSettings(Double orderValueLimit, String limitCurrency, boolea
         if (!CURRENCY.matcher(currency).matches()) {
             return new OrderSettings(null, null, live, "No Order Value Limit: set orderValueLimitCurrency (such as EUR) in " + source + ".");
         }
-        return new OrderSettings(limit, currency, live, null);
+        var perCurrency = new TreeMap<String, Double>();
+        for (var key : props.stringPropertyNames()) {
+            if (!key.startsWith("orderValueLimit.")) continue;
+            String ccy = key.substring("orderValueLimit.".length()).toUpperCase();
+            try {
+                double v = Double.parseDouble(props.getProperty(key).trim());
+                if (CURRENCY.matcher(ccy).matches() && Double.isFinite(v) && v > 0) perCurrency.put(ccy, v);
+            } catch (NumberFormatException e) {
+                // An unreadable per-currency limit is left out: that currency falls back to the main limit.
+            }
+        }
+        perCurrency.put(currency, limit);
+        return new OrderSettings(limit, currency, live, null, Map.copyOf(perCurrency));
+    }
+
+    /** The limit for an order in `currency`, and the currency it is in. Null when there is no limit at all. */
+    public Map.Entry<String, Double> limitFor(String currency) {
+        if (orderValueLimit == null) return null;
+        Double own = currencyLimits.get(currency);
+        return own != null ? Map.entry(currency, own) : Map.entry(limitCurrency, orderValueLimit);
     }
 }

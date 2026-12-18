@@ -112,6 +112,7 @@ public final class OrderEngine implements OrderEvents {
         info.put("accountLocked", OrderGuards.accountRefusal(account, settings));
         info.put("orderValueLimit", settings.orderValueLimit());
         info.put("limitCurrency", settings.limitCurrency());
+        info.put("currencyLimits", settings.currencyLimits());
         info.put("settingsProblem", settings.problem());
         info.put("reviewValidSeconds", REVIEW_VALID_SECONDS);
         return info;
@@ -242,7 +243,9 @@ public final class OrderEngine implements OrderEvents {
     private CompletableFuture<PortfolioSnapshot> withRates(PortfolioSnapshot acct, List<ContractInfo> cs) {
         String base = acct.baseCurrency();
         var known = acct.exchangeRates() == null ? Map.<String, Double>of() : acct.exchangeRates();
-        var missing = Stream.concat(cs.stream().map(ContractInfo::currency), Stream.of(settings.limitCurrency()))
+        var unlimited = cs.stream().map(ContractInfo::currency).filter(c -> c != null && !settings.currencyLimits().containsKey(c)).toList();
+        if (unlimited.isEmpty()) return CompletableFuture.completedFuture(acct);
+        var missing = Stream.concat(unlimited.stream(), Stream.of(settings.limitCurrency()))
                 .filter(c -> c != null && base != null && !c.equals(base) && !known.containsKey(c))
                 .distinct()
                 .toList();

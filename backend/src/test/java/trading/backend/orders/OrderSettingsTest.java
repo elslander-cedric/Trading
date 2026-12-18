@@ -26,7 +26,11 @@ class OrderSettingsTest {
     @Test
     void readsTheLimitAndTheLiveAccountSwitch() throws Exception {
         Files.writeString(dir.resolve("orders.properties"), "orderValueLimit=5000\norderValueLimitCurrency=eur\nallowLiveAccount=true\n");
-        assertEquals(new OrderSettings(5000.0, "EUR", true, null), OrderSettings.load(dir));
+        var s = OrderSettings.load(dir);
+        assertEquals(5000.0, s.orderValueLimit());
+        assertEquals("EUR", s.limitCurrency());
+        assertTrue(s.allowLiveAccount());
+        assertNull(s.problem());
     }
 
     @Test
@@ -43,5 +47,14 @@ class OrderSettingsTest {
     void theLiveAccountStaysLockedUnlessTheFileSaysTrue() throws Exception {
         Files.writeString(dir.resolve("orders.properties"), "orderValueLimit=5000\norderValueLimitCurrency=EUR\nallowLiveAccount=yes\n");
         assertFalse(OrderSettings.load(dir).allowLiveAccount());
+    }
+
+    @Test
+    void aCurrencyCanHaveItsOwnLimit() throws Exception {
+        Files.writeString(dir.resolve("orders.properties"), "orderValueLimit=5000\norderValueLimitCurrency=EUR\norderValueLimit.usd=5500\norderValueLimit.GBP=x\n");
+        var s = OrderSettings.load(dir);
+        assertEquals(java.util.Map.entry("USD", 5500.0), s.limitFor("USD"));
+        assertEquals(java.util.Map.entry("EUR", 5000.0), s.limitFor("GBP"));
+        assertEquals(java.util.Map.entry("EUR", 5000.0), s.limitFor("EUR"));
     }
 }
