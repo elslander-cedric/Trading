@@ -21,7 +21,7 @@ import trading.backend.ib.ConnectionStatus;
 import trading.backend.ib.PortfolioSnapshot;
 
 /**
- * Manual orders, behind the hard guards of ADR 0002 (ADR 0006). Every order takes two steps:
+ * Manual orders, behind the hard guards of ADR 0002 (ADR 0007). Every order takes two steps:
  *
  * <ol>
  *   <li>{@link #review}: the guards check the order against the Account and the Order Value

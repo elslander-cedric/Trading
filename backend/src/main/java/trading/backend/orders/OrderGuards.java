@@ -9,7 +9,7 @@ import trading.backend.ib.PortfolioSnapshot;
 /**
  * The hard order guards of ADR 0002, as plain checks with no connection, so each one is
  * unit-tested. {@link #assess} says what an order is worth, what it can lose and every reason
- * to refuse it; {@link #accountRefusal} is the live-account lock (ADR 0006).
+ * to refuse it; {@link #accountRefusal} is the live-account lock (ADR 0007).
  *
  * <ul>
  *   <li>Limit orders only: the order type must be LMT, with a limit price.</li>
@@ -72,7 +72,7 @@ public final class OrderGuards {
         if (accountId == null || accountId.isBlank()) return "IB Gateway has not named the Account yet.";
         if (isPaperAccount(accountId) || settings.allowLiveAccount()) return null;
         return "Orders are locked to the Paper Account in this build phase: " + accountId
-                + " is a live account, and allowLiveAccount is not set in " + OrderSettings.FILE_NAME + " (ADR 0006).";
+                + " is a live account, and allowLiveAccount is not set in " + OrderSettings.FILE_NAME + " (ADR 0007).";
     }
 
     /**

@@ -11,7 +11,7 @@ import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
- * The order guards' settings, from `orders.properties` in the data folder (ADR 0003, ADR 0006).
+ * The order guards' settings, from `orders.properties` in the data folder (ADR 0003, ADR 0007).
  * They are read once, at start: raising the Order Value Limit takes an edit and a restart,
  * never a click. A missing file, or a missing or unreadable limit, means no limit, and then
  * every order is refused.
