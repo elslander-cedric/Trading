@@ -11,7 +11,7 @@ A Java service in `backend/` connects to IB Gateway with IBKR's official Java cl
 - **Split:** Java owns everything that talks to IBKR: connection, pacing, account and positions, quotes, bars, scanner, search and news. Domain logic (Trade Ideas, the checklist, Performance from Flex, Closed Trades, Rebalance) stays in TypeScript for now. Orders (stage 2) and automation (stage 3) grow in Java.
 - **Stack:** Java 25, Gradle with its wrapper, Javalin for the WebSocket server, Jackson for JSON and JUnit 5.
 - **Safety:** the service sends IBKR requests only from an allow-list that holds no order calls until stage 2. IB Gateway's "Read-Only API" setting stays on until then as a second guard.
-- **IBKR's client stays out of the repo.** Gradle reads `TwsApi.jar` and its `protobuf-java` jar from the installed folder, through a path in an uncommitted local settings file. The package is GPL v3. That is fine for this personal, unpublished app. Publishing the service would require GPL terms.
+- **IBKR's client stays out of the repo.** Gradle reads `TwsApi.jar` and its `protobuf-java` jar from the installed folder, through a path in an uncommitted local settings file. The package is GPL v3. The repo is public on GitHub since 2026-12-18 (the user's choice). It holds only our source, not IBKR's jars, but the Java service links IBKR's GPL client, so its source is under GPL v3 terms.
 
 ## Consequences
 
