@@ -121,7 +121,7 @@ public final class IbOrders {
         return new ContractInfo(c.conid(), c.getSecType(), c.symbol(), c.localSymbol(), c.currency(),
                 c.exchange() == null || c.exchange().isBlank() ? "SMART" : c.exchange(), multiplier,
                 option ? c.getRight() : null, option ? c.strike() : 0,
-                option && expiry != null ? expiry.substring(0, Math.min(8, expiry.length())) : null, d.underConid());
+                option && expiry != null ? expiry.substring(0, Math.min(8, expiry.length())) : null, d.underConid(), c.tradingClass());
     }
 
     /** IBKR's What-if Check: placeOrder with whatIf=true, which is never transmitted. */

@@ -4,9 +4,10 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * Max Loss of Options on one Underlying with one expiry, from their payoff at expiry. The
- * payoff is a straight line between strikes, so its lowest point is at a price of 0, at a
- * strike, or, when it slopes down above the highest strike, without bound.
+ * Max Loss of Options on one Underlying with one expiry, from their payoff at expiry (ADR 0006).
+ * The payoff is a straight line between strikes, so its lowest point is at a price of 0, at a
+ * strike, or, when it slopes down above the highest strike, without bound. Shares that cover
+ * sold calls count as bought at today's price.
  */
 final class MaxLoss {
 
@@ -40,16 +41,22 @@ final class MaxLoss {
         return legs.stream().filter(l -> !l.call()).mapToDouble(OptionLeg::contracts).sum();
     }
 
+    static Double of(List<OptionLeg> legs, double premiumPaid) {
+        return of(legs, premiumPaid, 0, 0);
+    }
+
     /**
      * The most the position can lose at expiry, after paying `premiumPaid` (negative for a
-     * credit received). Null when the loss has no bound. Never below 0.
+     * credit received), with `shares` covering shares held at `sharePrice`. Null when the loss
+     * has no bound. Never below 0.
      */
-    static Double of(List<OptionLeg> legs, double premiumPaid) {
-        if (netCalls(legs) < 0) return null;
+    static Double of(List<OptionLeg> legs, double premiumPaid, double shares, double sharePrice) {
+        double slope = legs.stream().filter(OptionLeg::call).mapToDouble(l -> l.contracts() * l.multiplier()).sum() + shares;
+        if (slope < 0) return null;
         var prices = new TreeSet<Double>();
         prices.add(0.0);
         for (var l : legs) prices.add(l.strike());
-        double worst = prices.stream().mapToDouble(p -> payoffAt(legs, p) - premiumPaid).min().orElse(-premiumPaid);
+        double worst = prices.stream().mapToDouble(p -> payoffAt(legs, p) - premiumPaid + shares * (p - sharePrice)).min().orElse(-premiumPaid);
         return Math.max(0, -worst);
     }
 }

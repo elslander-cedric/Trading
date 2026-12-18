@@ -14,10 +14,12 @@ import trading.backend.ib.PortfolioSnapshot;
  * <ul>
  *   <li>Limit orders only: the order type must be LMT, with a limit price.</li>
  *   <li>Defined Risk only. A Stock or ETF buy can lose limit × quantity. A Stock or ETF sell
- *       may only reduce a Position, never open a short. A single Option bought can lose its
- *       premium; one sold must be a covered call (shares held) or a cash-secured put (cash
- *       held). A Combo's Legs must be Options on one Underlying with one expiry, with no
- *       naked short; its Max Loss comes from the payoff at expiry.</li>
+ *       may only reduce a Position, never open a short. Options follow ADR 0006, a single
+ *       Option being a Combo of one Leg: all Legs on one Underlying, expiry and trading class;
+ *       bought calls cover sold calls and bought puts sold puts; sold calls left over need held
+ *       shares (Covered Call), sold puts left over need cash in the Option's currency at the
+ *       highest sold put strike (Cash-secured Put). Max Loss is the outcome at expiry, covering
+ *       shares counted at today's price.</li>
  *   <li>Order Value Limit: both the order's value and its Max Loss must be within it. Without
  *       a limit, every order is refused.</li>
  * </ul>
@@ -98,7 +100,7 @@ public final class OrderGuards {
         Risk risk = contracts.isEmpty()
                 ? Risk.refused("IBKR knows no such contract.")
                 : ticket.isCombo()
-                        ? combo(ticket, contracts, limit)
+                        ? combo(ticket, contracts, limit, account, working)
                         : single(ticket, contracts.get(0), limit, account, working);
         refusals.addAll(risk.refusals);
 
@@ -160,58 +162,14 @@ public final class OrderGuards {
         return Risk.ok("stock sell", value, 0);
     }
 
+    /** A single Option is a Combo of one Leg: the same rule applies (ADR 0006). */
     private static Risk option(OrderTicket t, ContractInfo c, Double limit, PortfolioSnapshot account, List<WorkingOrder> working) {
-        double premium = limit == null ? 0 : limit * c.multiplier() * t.quantity();
-        if (t.buys()) return Risk.ok("long option", premium, premium);
-        double contracts = t.quantity();
-        if (c.isCall()) {
-            // Covered: shares of the Underlying held, less what short calls and working sells already use.
-            double shares = held(account, c.underConId());
-            double used = shortCalls(account, c) * c.multiplier()
-                    + working.stream().filter(w -> w.sells() && "STK".equals(w.secType()) && w.conId() == c.underConId()).mapToDouble(WorkingOrder::remaining).sum()
-                    + working.stream().filter(w -> w.sells() && "OPT".equals(w.secType()) && "C".equals(w.right()) && sameUnderlying(w.symbol(), w.currency(), c))
-                            .mapToDouble(w -> w.remaining() * w.multiplier()).sum();
-            double needed = contracts * c.multiplier();
-            if (shares - used < needed) {
-                return new Risk("covered call", null, null, List.of("Naked short options are refused: selling " + t.quantity() + " " + c.label()
-                        + " needs " + num(needed) + " shares of " + c.symbol() + " to cover it; the Account holds " + num(shares)
-                        + (used > 0 ? ", of which " + num(used) + " already cover other calls or working sells" : "") + "."));
-            }
-            // The shares already held carry the risk; the call itself adds none.
-            return Risk.ok("covered call", 0, 0);
-        }
-        // Cash-secured: the Account's cash covers buying the shares at the strike, for this
-        // put and every short put already held or working.
-        double needed = c.strike() * c.multiplier() * contracts;
-        double maxLoss = Math.max(0, needed - premium);
-        Double cash = account.totals() == null ? null : account.totals().cash();
-        Double rate = rate(account, c.currency(), account.baseCurrency());
-        if (cash == null || rate == null) {
-            return new Risk("cash-secured put", maxLoss, maxLoss, List.of("Naked short options are refused: the Account's cash isn't known yet, so this put can't be checked as cash-secured."));
-        }
-        double committed = 0;
-        for (var p : account.positions()) {
-            if (p.option() != null && "P".equals(p.option().right()) && p.quantity() < 0) {
-                Double r = rate(account, p.currency(), account.baseCurrency());
-                committed += -p.quantity() * p.option().strike() * p.multiplier() * (r == null ? 1 : r);
-            }
-        }
-        for (var w : working) {
-            if (w.sells() && "OPT".equals(w.secType()) && "P".equals(w.right())) {
-                Double r = rate(account, w.currency(), account.baseCurrency());
-                committed += w.remaining() * w.strike() * w.multiplier() * (r == null ? 1 : r);
-            }
-        }
-        double neededBase = needed * rate;
-        if (cash - committed < neededBase) {
-            return new Risk("cash-secured put", maxLoss, maxLoss, List.of("Naked short options are refused: selling " + t.quantity() + " " + c.label()
-                    + " needs " + money(neededBase, account.baseCurrency()) + " in cash to secure it; the Account has " + money(cash, account.baseCurrency())
-                    + (committed > 0 ? ", of which " + money(committed, account.baseCurrency()) + " already secures other short puts" : "") + "."));
-        }
-        return Risk.ok("cash-secured put", maxLoss, maxLoss);
+        var one = new OrderTicket(t.action(), t.quantity(), t.orderType(), t.limitPrice(), t.timeInForce(), null,
+                List.of(new OrderTicket.Leg(c.conId(), "BUY", 1)), t.tradeIdeaId());
+        return options(one, List.of(c), limit, account, working, false);
     }
 
-    private static Risk combo(OrderTicket t, List<ContractInfo> contracts, Double limit) {
+    private static Risk combo(OrderTicket t, List<ContractInfo> contracts, Double limit, PortfolioSnapshot account, List<WorkingOrder> working) {
         var legs = t.legs();
         if (legs.size() < 2 || legs.size() > MAX_LEGS) return Risk.refused("A Combo has 2 to " + MAX_LEGS + " Legs.");
         if (contracts.size() != legs.size()) return Risk.refused("IBKR knows no contract for one of the Legs.");
@@ -222,30 +180,100 @@ public final class OrderGuards {
             if (!c.expiry().equals(first.expiry())) {
                 return Risk.refused("A Combo's Legs must share one expiry: across expiries the Max Loss depends on the later Option's price, which the app can't bound.");
             }
+            if (!java.util.Objects.equals(c.tradingClass(), first.tradingClass())) return Risk.refused("A Combo's Legs must share one trading class.");
             if (c.multiplier() != first.multiplier()) return Risk.refused("A Combo's Legs must share one multiplier.");
         }
-        if (contracts.stream().map(ContractInfo::conId).distinct().count() != contracts.size()) return Risk.refused("A Combo can't use one contract twice.");
-
-        int side = t.buys() ? 1 : -1;
-        var options = new ArrayList<MaxLoss.OptionLeg>();
-        for (int i = 0; i < legs.size(); i++) {
-            var leg = legs.get(i);
-            if (!ACTIONS.contains(leg.action())) return Risk.refused("Each Leg's action must be BUY or SELL.");
-            var c = contracts.get(i);
-            int legSide = "BUY".equals(leg.action()) ? 1 : -1;
-            options.add(new MaxLoss.OptionLeg(c.isCall(), c.strike(), (double) side * legSide * leg.ratio() * t.quantity(), c.multiplier()));
+        if (contracts.stream().map(ContractInfo::conId).distinct().count() != contracts.size()) {
+            return Risk.refused("The same Option is in two Legs; change its ratio instead.");
         }
+        for (var leg : legs) if (!ACTIONS.contains(leg.action())) return Risk.refused("Each Leg's action must be BUY or SELL.");
+        return options(t, contracts, limit, account, working, true);
+    }
+
+    /**
+     * Options on one Underlying with one expiry (ADR 0006). Bought calls cover sold calls one
+     * for one, and bought puts sold puts. Sold calls left over need held shares of the
+     * Underlying; sold puts left over need cash in the contract's currency at the highest sold
+     * put strike. Max Loss is the outcome at expiry, with covering shares counted at today's price.
+     */
+    private static Risk options(OrderTicket t, List<ContractInfo> contracts, Double limit, PortfolioSnapshot account, List<WorkingOrder> working, boolean isCombo) {
+        var first = contracts.get(0);
+        double m = first.multiplier();
+        int side = t.buys() ? 1 : -1;
+        var legs = new ArrayList<MaxLoss.OptionLeg>();
+        double highestSoldPut = 0;
+        for (int i = 0; i < t.legs().size(); i++) {
+            var leg = t.legs().get(i);
+            var c = contracts.get(i);
+            double signed = (double) side * ("BUY".equals(leg.action()) ? 1 : -1) * leg.ratio() * t.quantity();
+            legs.add(new MaxLoss.OptionLeg(c.isCall(), c.strike(), signed, m));
+            if (!c.isCall() && signed < 0) highestSoldPut = Math.max(highestSoldPut, c.strike());
+        }
+        double uncoveredCalls = Math.max(0, -MaxLoss.netCalls(legs));
+        double uncoveredPuts = Math.max(0, -MaxLoss.netPuts(legs));
+        String kind = !isCombo && uncoveredCalls == 0 && uncoveredPuts == 0 ? "long option"
+                : !isCombo && uncoveredCalls > 0 ? "covered call"
+                : !isCombo ? "cash-secured put"
+                : "combo";
         var refusals = new ArrayList<String>();
-        if (MaxLoss.netCalls(options) < 0) refusals.add("Naked short options are refused: this Combo sells more calls than it buys, so its loss has no bound.");
-        if (MaxLoss.netPuts(options) < 0) refusals.add("Naked short options are refused: this Combo sells more puts than it buys.");
-        if (!refusals.isEmpty() || limit == null) return new Risk("combo", null, null, refusals);
-        double premiumPaid = side * limit * first.multiplier() * t.quantity();
-        Double maxLoss = MaxLoss.of(options, premiumPaid);
-        if (maxLoss == null) return Risk.refused("This Combo's loss has no bound.");
-        return Risk.ok("combo", maxLoss, maxLoss);
+
+        double coveringShares = 0;
+        Double sharePrice = null;
+        if (uncoveredCalls > 0) {
+            double needed = uncoveredCalls * m;
+            double shares = held(account, first.underConId());
+            double used = shortCalls(account, first) * m
+                    + working.stream().filter(w -> w.sells() && "STK".equals(w.secType()) && w.conId() == first.underConId()).mapToDouble(WorkingOrder::remaining).sum()
+                    + working.stream().filter(w -> w.sells() && "OPT".equals(w.secType()) && "C".equals(w.right()) && sameUnderlying(w.symbol(), w.currency(), first))
+                            .mapToDouble(w -> w.remaining() * w.multiplier()).sum();
+            if (shares - used < needed) {
+                refusals.add("Naked short call: covering it needs " + num(needed) + " shares of " + first.symbol() + "; the Account holds " + num(shares)
+                        + (used > 0 ? ", of which " + num(used) + " already cover other calls or working sells" : "") + ".");
+            } else {
+                coveringShares = needed;
+                sharePrice = price(account, first.underConId());
+                if (sharePrice == null) refusals.add("Today's price of " + first.symbol() + " isn't known yet, so the Max Loss with the covering shares can't be worked out.");
+            }
+        }
+        if (uncoveredPuts > 0) {
+            String ccy = first.currency();
+            double needed = uncoveredPuts * highestSoldPut * m;
+            Double cash = cashIn(account, ccy);
+            double committed = 0;
+            for (var p : account.positions()) {
+                if (p.option() != null && "P".equals(p.option().right()) && p.quantity() < 0 && ccy.equals(p.currency())) {
+                    committed += -p.quantity() * p.option().strike() * p.multiplier();
+                }
+            }
+            for (var w : working) {
+                if (w.sells() && "OPT".equals(w.secType()) && "P".equals(w.right()) && ccy.equals(w.currency())) committed += w.remaining() * w.strike() * w.multiplier();
+            }
+            if (cash == null) {
+                refusals.add("Naked short put: securing it needs " + money(needed, ccy) + " cash, and the Account's cash isn't known yet.");
+            } else if (cash - committed < needed) {
+                refusals.add("Naked short put: securing it needs " + money(needed, ccy) + " cash; the Account has " + money(cash, ccy)
+                        + (committed > 0 ? ", of which " + money(committed, ccy) + " already secures other short puts" : "") + ".");
+            }
+        }
+        if (!refusals.isEmpty() || limit == null) return new Risk(kind, null, null, refusals);
+        double premiumPaid = side * limit * m * t.quantity();
+        Double maxLoss = MaxLoss.of(legs, premiumPaid, coveringShares, sharePrice == null ? 0 : sharePrice);
+        if (maxLoss == null) return new Risk(kind, null, null, List.of("This order's loss has no bound."));
+        return Risk.ok(kind, maxLoss, maxLoss);
     }
 
     // --- The Account ---
+
+    /** Today's price of a held contract, from the Account's Position. */
+    private static Double price(PortfolioSnapshot account, int conId) {
+        return account.positions().stream().filter(p -> p.conid() == conId && p.marketPrice() > 0).map(PortfolioSnapshot.Position::marketPrice).findFirst().orElse(null);
+    }
+
+    /** The Account's cash in one currency: 0 when it holds none, null when the Account sent no balances. */
+    private static Double cashIn(PortfolioSnapshot account, String currency) {
+        if (account.cash() == null) return null;
+        return account.cash().stream().filter(c -> currency.equals(c.currency())).mapToDouble(PortfolioSnapshot.Cash::balance).sum();
+    }
 
     private static double held(PortfolioSnapshot account, int conId) {
         return account.positions().stream().filter(p -> p.conid() == conId).mapToDouble(PortfolioSnapshot.Position::quantity).sum();

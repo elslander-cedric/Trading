@@ -89,7 +89,7 @@ class IbConnectionTest {
     void ibOrdersBuildsACombosContractFromItsLegs() {
         var legs = List.of(new trading.backend.orders.OrderTicket.Leg(11, "BUY", 1), new trading.backend.orders.OrderTicket.Leg(12, "SELL", 1));
         var t = new trading.backend.orders.OrderTicket("BUY", 1, "LMT", 2.0, "DAY", null, legs, null);
-        var info = new trading.backend.orders.ContractInfo(11, "OPT", "AAPL", "AAPL C", "USD", "SMART", 100, "C", 200, "20270115", 265598);
+        var info = new trading.backend.orders.ContractInfo(11, "OPT", "AAPL", "AAPL C", "USD", "SMART", 100, "C", 200, "20270115", 265598, "AAPL");
         var c = IbOrders.contractOf(t, List.of(info, info));
         assertEquals("BAG", c.getSecType());
         assertEquals("AAPL", c.symbol());

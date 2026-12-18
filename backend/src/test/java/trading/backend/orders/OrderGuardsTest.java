@@ -69,7 +69,7 @@ class OrderGuardsTest {
 
     @Test
     void refusesWhenTheExchangeRateIsUnknown() {
-        var jpy = new ContractInfo(7, "STK", "SONY", "SONY", "JPY", "SMART", 1, null, 0, null, 0);
+        var jpy = new ContractInfo(7, "STK", "SONY", "SONY", "JPY", "SMART", 1, null, 0, null, 0, null);
         assertTrue(refusedWith(assess(limit("BUY", 1, 10, 7), List.of(jpy), account(List.of()), List.of()), "No exchange rate from JPY to EUR"));
     }
 
@@ -108,12 +108,16 @@ class OrderGuardsTest {
     @Test
     void aNakedShortCallIsRefusedAndACoveredOnePasses() {
         var call = List.of(option(11, "C", 200));
-        assertTrue(refusedWith(assess(limit("SELL", 1, 2, 11), call, account(List.of()), List.of()), "Naked short options are refused"));
+        assertTrue(refusedWith(assess(limit("SELL", 1, 2, 11), call, account(List.of()), List.of()), "Naked short call"));
         assertTrue(refusedWith(assess(limit("SELL", 1, 2, 11), call, account(List.of(stock(AAPL, "AAPL", 99))), List.of()), "needs 100 shares"));
-        var covered = assess(limit("SELL", 1, 2, 11), call, account(List.of(stock(AAPL, "AAPL", 100))), List.of());
+        var roomy = new OrderSettings(20_000.0, "EUR", false, null);
+        var covered = OrderGuards.assess(limit("SELL", 1, 2, 11), call, account(List.of(stock(AAPL, "AAPL", 100))), List.of(), roomy);
         assertTrue(covered.passed(), covered.refusals().toString());
         assertEquals("covered call", covered.kind());
-        assertEquals(0.0, covered.maxLoss());
+        // ADR 0006: the covering shares count at today's price (100): 100 × 100 less the 200 premium.
+        assertEquals(9800.0, covered.maxLoss());
+        // Within 5,000 EUR that is too much: the shares' own risk counts.
+        assertTrue(refusedWith(assess(limit("SELL", 1, 2, 11), call, account(List.of(stock(AAPL, "AAPL", 100))), List.of()), "The Max Loss"));
     }
 
     @Test
@@ -126,11 +130,11 @@ class OrderGuardsTest {
     }
 
     @Test
-    void aShortPutMustBeSecuredByCash() {
+    void aShortPutMustBeSecuredByCashInItsCurrency() {
         var put = List.of(option(21, "P", 40));
-        // Needs 40 × 100 USD = 4,000 USD = 3,600 EUR.
-        assertTrue(refusedWith(assess(limit("SELL", 1, 1, 21), put, account(3_000, List.of()), List.of()), "Naked short options are refused"));
-        var ok = assess(limit("SELL", 1, 1, 21), put, account(3_600, List.of()), List.of());
+        // Needs 40 × 100 = 4,000 USD in cash; the 100,000 EUR don't count.
+        assertTrue(refusedWith(assess(limit("SELL", 1, 1, 21), put, account(3_000, List.of()), List.of()), "Naked short put: securing it needs 4,000.00 USD"));
+        var ok = assess(limit("SELL", 1, 1, 21), put, account(4_000, List.of()), List.of());
         assertTrue(ok.passed(), ok.refusals().toString());
         assertEquals("cash-secured put", ok.kind());
         assertEquals(3900.0, ok.maxLoss());
@@ -179,15 +183,33 @@ class OrderGuardsTest {
     }
 
     @Test
-    void refusesCombosWithANakedShortLeg() {
+    void leftOverShortCallsInAComboNeedSharesCountedAtTodaysPrice() {
         var calls = List.of(option(71, "C", 100), option(72, "C", 110));
         var ratio = new OrderTicket("BUY", 1, "LMT", 0.5, "DAY", null, List.of(new OrderTicket.Leg(71, "BUY", 1), new OrderTicket.Leg(72, "SELL", 2)), null);
-        assertTrue(refusedWith(assess(ratio, calls, account(List.of()), List.of()), "sells more calls than it buys"));
+        assertTrue(refusedWith(assess(ratio, calls, account(List.of()), List.of()), "Naked short call: covering it needs 100 shares of AAPL"));
+        var covered = OrderGuards.assess(ratio, calls, account(List.of(stock(AAPL, "AAPL", 100))), List.of(), new OrderSettings(20_000.0, "EUR", false, null));
+        assertTrue(covered.passed(), covered.refusals().toString());
+        // Worst at 0: the shares lose 100 × 100 and the debit of 50 is gone.
+        assertEquals(10_050.0, covered.maxLoss());
+        // Selling a debit spread as a whole turns it into a credit spread: still covered by its own Legs.
+        assertTrue(assess(combo("SELL", 1, 4.0, leg(71, "BUY"), leg(72, "SELL")), calls, account(List.of()), List.of()).passed());
+    }
+
+    @Test
+    void leftOverShortPutsInAComboNeedCashAtTheHighestSoldStrike() {
         var puts = List.of(option(73, "P", 100), option(74, "P", 90));
         var putRatio = new OrderTicket("BUY", 1, "LMT", 0.5, "DAY", null, List.of(new OrderTicket.Leg(73, "BUY", 1), new OrderTicket.Leg(74, "SELL", 2)), null);
-        assertTrue(refusedWith(assess(putRatio, puts, account(List.of()), List.of()), "sells more puts than it buys"));
-        // Selling a debit spread as a whole turns it into a credit spread: still covered.
-        assertTrue(assess(combo("SELL", 1, 4.0, leg(71, "BUY"), leg(72, "SELL")), calls, account(List.of()), List.of()).passed());
+        assertTrue(refusedWith(assess(putRatio, puts, account(8_999, List.of()), List.of()), "Naked short put: securing it needs 9,000.00 USD"));
+        var secured = OrderGuards.assess(putRatio, puts, account(9_000, List.of()), List.of(), new OrderSettings(20_000.0, "EUR", false, null));
+        assertTrue(secured.passed(), secured.refusals().toString());
+        // Worst at 0: +100 −180 per share, less the 0.50 debit: 8,050.
+        assertEquals(8_050.0, secured.maxLoss());
+    }
+
+    @Test
+    void refusesCombosAcrossTradingClasses() {
+        var mixed = List.of(option(75, "C", 100), new ContractInfo(76, "OPT", "AAPL", "AAPL7", "USD", "SMART", 100, "C", 110, "20270115", AAPL, "AAPL7"));
+        assertTrue(refusedWith(assess(combo("BUY", 1, 1, leg(75, "BUY"), leg(76, "SELL")), mixed, account(List.of()), List.of()), "one trading class"));
     }
 
     @Test
@@ -208,7 +230,7 @@ class OrderGuardsTest {
 
     @Test
     void refusesOtherInstrumentTypes() {
-        var cfd = new ContractInfo(9, "CFD", "AAPL", "AAPL", "USD", "SMART", 1, null, 0, null, 0);
+        var cfd = new ContractInfo(9, "CFD", "AAPL", "AAPL", "USD", "SMART", 1, null, 0, null, 0, null);
         assertTrue(refusedWith(assess(limit("BUY", 1, 10, 9), List.of(cfd), account(List.of()), List.of()), "this is a CFD"));
     }
 }

@@ -11,6 +11,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
  * @param right      C or P for Options, else null
  * @param expiry     YYYYMMDD for Options, else null
  * @param underConId an Option's Underlying contract id, else 0
+ * @param tradingClass IBKR's trading class, e.g. SPY; a Combo's Legs share one
  */
 public record ContractInfo(
         int conId,
@@ -23,7 +24,8 @@ public record ContractInfo(
         String right,
         double strike,
         String expiry,
-        int underConId) {
+        int underConId,
+        String tradingClass) {
 
     @JsonIgnore
     public boolean isStock() {

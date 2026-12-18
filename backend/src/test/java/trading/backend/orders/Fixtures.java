@@ -12,10 +12,12 @@ final class Fixtures {
 
     private Fixtures() {}
 
-    static PortfolioSnapshot account(double cashEur, List<PortfolioSnapshot.Position> positions) {
+    /** A EUR Account with 100,000 EUR and `cashUsd` USD in cash. */
+    static PortfolioSnapshot account(double cashUsd, List<PortfolioSnapshot.Position> positions) {
         return new PortfolioSnapshot("DU1", "EUR", "12:00",
-                new PortfolioSnapshot.Totals(100_000.0, cashEur, 0.0, 0.0, 200_000.0, 50_000.0),
-                Map.of("EUR", 1.0, "USD", 0.9), List.of(), positions, List.of());
+                new PortfolioSnapshot.Totals(200_000.0, 100_000.0 + cashUsd * 0.9, 0.0, 0.0, 200_000.0, 50_000.0),
+                Map.of("EUR", 1.0, "USD", 0.9),
+                List.of(new PortfolioSnapshot.Cash("EUR", 100_000, 1.0), new PortfolioSnapshot.Cash("USD", cashUsd, 0.9)), positions, List.of());
     }
 
     static PortfolioSnapshot account(List<PortfolioSnapshot.Position> positions) {
@@ -37,7 +39,7 @@ final class Fixtures {
     }
 
     static ContractInfo stockInfo(int conid, String symbol) {
-        return new ContractInfo(conid, "STK", symbol, symbol, "USD", "SMART", 1, null, 0, null, 0);
+        return new ContractInfo(conid, "STK", symbol, symbol, "USD", "SMART", 1, null, 0, null, 0, null);
     }
 
     static ContractInfo option(int conid, String right, double strike) {
@@ -45,7 +47,7 @@ final class Fixtures {
     }
 
     static ContractInfo option(int conid, String right, double strike, String expiry) {
-        return new ContractInfo(conid, "OPT", "AAPL", "AAPL " + expiry + " " + right + strike, "USD", "SMART", 100, right, strike, expiry, AAPL);
+        return new ContractInfo(conid, "OPT", "AAPL", "AAPL " + expiry + " " + right + strike, "USD", "SMART", 100, right, strike, expiry, AAPL, "AAPL");
     }
 
     static OrderTicket limit(String action, int quantity, double price, int conId) {
