@@ -32,6 +32,8 @@ Optional: for realized P&L, dividends and Performance, set up an IBKR Flex Query
 
 Optional: for more headlines in the Research Checklist, add a free Finnhub key as described in [docs/finnhub-setup.md](docs/finnhub-setup.md).
 
+For Stocks listed in Brussels or Amsterdam, the News step also shows 90 days of official company announcements from the Belgian FSMA's STORI register and the Dutch AFM's register. These need no key. Of share buyback notices only the newest is shown, with a count of the rest.
+
 The app and the backend listen only on 127.0.0.1. Only the app's server talks to the backend, and only the backend talks to IB Gateway; the browser never does. The line under the Account status shows whether the backend and IB Gateway are connected. If the backend is not running, the Research Checklist's News and Analyst Views steps say so and the rest of the checklist still works.
 
 Backend tests: `cd backend && ./gradlew test`.

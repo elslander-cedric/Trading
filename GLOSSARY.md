@@ -239,7 +239,7 @@ A saved intention to buy an Instrument, or to sell or reduce an existing Positio
 _Avoid_: Signal, recommendation, setup, trade plan, wizard
 
 **Research Checklist**:
-The fixed steps that gather Evidence for a Trade Idea: upcoming results, market context, technicals, Analyst Views and news. All of it comes from IBKR, except that free headline providers such as Finnhub add news (ADR 0004). News and Analyst Views are headlines only, each with its provider and time. It lays out facts and gives no verdict or score.
+The fixed steps that gather Evidence for a Trade Idea: upcoming results, market context, technicals, Analyst Views and news. All of it comes from IBKR, except that free headline providers such as Finnhub, and the Belgian and Dutch regulators' registers of company announcements, add news (ADR 0004). News and Analyst Views are headlines only, each with its provider and time. It lays out facts and gives no verdict or score.
 _Avoid_: Wizard, analysis, screen
 
 **Evidence**:

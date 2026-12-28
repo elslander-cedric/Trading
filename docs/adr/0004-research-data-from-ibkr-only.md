@@ -6,7 +6,7 @@ status: accepted
 
 > **Amended 2026-12-28: free headline providers are allowed too.** The user chose this because IBKR's free feeds had few headlines for US stocks and none for the European listings tried (see docs/research/free-financial-news-providers.md). It covers headlines only; prices, fundamentals and the rest still come from IBKR, and nothing paid is added.
 >
-> - Finnhub's free plan comes first: company news for US listings, and general market news. FSMA STORI, the AFM register, and Fed and ECB RSS may follow; EODHD only after a trial by hand.
+> - Finnhub's free plan comes first: company news for US listings, and general market news. Official company announcements follow: FSMA STORI for Brussels listings, by the ISIN from IBKR, and the AFM register for Amsterdam listings, by exact company name (it has no ISIN), both over 90 days. Fed and ECB RSS may follow; EODHD only after a trial by hand.
 > - The app keeps title, publisher, time and link, never article text or sentiment.
 > - Keys live in `.env.local`. Providers get the ticker, never anything about the Account.
 > - Finnhub requires its data to be deleted when the subscription ends, while Evidence is kept. Every such item's source therefore starts with the provider's name, so it can be found and deleted.

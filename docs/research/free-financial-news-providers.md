@@ -148,7 +148,7 @@ Marketaux says no billing details are needed [Q2]. GNews asks for none to start 
 **AFM (Netherlands)**
 - The register holds press releases with inside information since October 2005 [R3].
 - The export is the whole register each time: 2.4 MB as CSV, 11.4 MB as XML. Fetch it once or twice a day and cache it.
-- The CSV gives date, company name and title only: no ISIN and no link per item (the XML has a form id, but no link either). The app would have to link to the register page. It also loses characters: `€11.7 billion` arrives as `?11.7 billion`. The XML keeps them. [verified]
+- The CSV gives date, company name and title only: no ISIN and no link per item. The XML has a form id, which is also the id of the item's public page (`…/details?id=<formid>`), so the app can link to it. The export is sorted newest first, so reading can stop early. It also loses characters: `€11.7 billion` arrives as `?11.7 billion`. The XML keeps them. [verified]
 - No reuse terms were found. [unverified]
 
 **Euronext**

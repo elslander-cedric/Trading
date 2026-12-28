@@ -21,6 +21,8 @@ export type BackendInstrument = {
   industry: string | null;
   category: string | null;
   underConId: number | null;
+  /** Null when IBKR doesn't share it. */
+  isin: string | null;
 };
 
 export type MarketDataType = "real-time" | "frozen" | "delayed" | "delayed-frozen";

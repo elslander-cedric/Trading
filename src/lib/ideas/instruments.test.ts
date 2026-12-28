@@ -13,6 +13,7 @@ const contract = (over: Partial<BackendInstrument>): BackendInstrument => ({
   industry: "Technology",
   category: "Semiconductors",
   underConId: null,
+  isin: null,
   ...over,
 });
 
