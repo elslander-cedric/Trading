@@ -1,6 +1,6 @@
 import { daysBetween, HORIZON_DAYS, isIsoDate, type CalendarRow, type ResultsSession } from "./results";
 
-/** The US results calendar, one week (Monday to Friday) at a time, as pure functions. */
+/** The US results calendar, by week or by month and always Monday to Friday, as pure functions. */
 
 export type MarketRow = { symbol: string; name: string | null; session: ResultsSession | null; period: string | null; published: boolean; /** False when no analyst estimate is known, as for most very small companies. */ hasEstimate: boolean };
 
@@ -19,6 +19,52 @@ export const weekdays = (monday: string) => [0, 1, 2, 3, 4].map((n) => addDays(m
 
 export function isWeek(value: unknown, today: string): value is string {
   return isIsoDate(value) && value >= firstWeek(today) && value <= lastWeek(today) && daysBetween(firstWeek(today), value) % 7 === 0;
+}
+
+// --- By month (YYYY-MM) ---
+
+/** The last day the calendar knows about. */
+export const lastDay = (today: string) => addDays(today, HORIZON_DAYS);
+
+/** Today, or next Monday on a weekend: the day the month view starts on. */
+export function startDay(today: string): string {
+  const monday = firstWeek(today);
+  return monday > today ? monday : today;
+}
+
+export const monthOf = (iso: string) => iso.slice(0, 7);
+
+export function addMonths(month: string, months: number): string {
+  const [year, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, m - 1 + months, 1)).toISOString().slice(0, 7);
+}
+
+/** The Mondays of the weeks with at least one weekday in the month. The first can lie in the month before. */
+export function monthWeeks(month: string): string[] {
+  const weeks: string[] = [];
+  for (let monday = firstWeek(`${month}-01`); monthOf(monday) <= month; monday = addDays(monday, 7)) weeks.push(monday);
+  return weeks;
+}
+
+/** The order to load a month's weeks in: from the week of `today` on, then the weeks already gone. */
+export function loadOrder(month: string, today: string): string[] {
+  const current = firstWeek(today);
+  const weeks = monthWeeks(month).filter((w) => monthWeekDays(month, w, today).length > 0);
+  return [...weeks.filter((w) => w >= current), ...weeks.filter((w) => w < current)];
+}
+
+/** The days of one week to ask for: in the month, and no later than the last day known. */
+export const monthWeekDays = (month: string, monday: string, today: string) => weekdays(monday).filter((d) => monthOf(d) === month && d <= lastDay(today));
+
+export function isMonth(value: unknown, today: string): value is string {
+  return typeof value === "string" && /^\d{4}-\d{2}$/.test(value) && isIsoDate(`${value}-01`) && value >= monthOf(startDay(today)) && value <= monthOf(lastDay(today));
+}
+
+/** One day in the month view: the user's own Stocks first and always shown, the rest as in the week view. */
+export function ownFirst(rows: MarketRow[], query: string, showAll: boolean, own: ReadonlySet<string>): MarketRow[] {
+  const shown = new Set(filterDay(rows, query, showAll));
+  const mine = query.trim() ? rows.filter((r) => own.has(r.symbol) && shown.has(r)) : rows.filter((r) => own.has(r.symbol));
+  return [...mine, ...rows.filter((r) => shown.has(r) && !own.has(r.symbol))];
 }
 
 /** Finnhub's symbol list as ticker → company name. */

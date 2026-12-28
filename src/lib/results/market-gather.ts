@@ -5,7 +5,7 @@ import { HORIZON_DAYS, nextFromCalendar, parseFinnhubCalendar, type CalendarRow 
 
 /** The US results calendar from Finnhub (ADR 0004). Kept in memory only, and asked for only when the Results tab is opened. */
 
-export type UsDay = { date: string } & ({ state: "ok"; rows: MarketRow[] } | { state: "error"; message: string });
+export type UsDay = { date: string } & ({ state: "ok"; rows: MarketRow[] } | { state: "error"; message: string; limited?: true });
 export type UsWeek = { state: "ok"; days: UsDay[]; hasNames: boolean } | { state: "noKey" } | { state: "error"; message: string };
 export type FindResult = { state: "found"; symbol: string; date: string } | { state: "none"; symbol: string } | { state: "noKey" } | { state: "error"; message: string };
 
@@ -36,15 +36,16 @@ const names = () => cached("names", 24 * HOUR, () => finnhubRequest("stock/symbo
 
 const hasKey = () => Boolean(process.env.FINNHUB_API_KEY?.trim());
 
-export async function loadUsWeek(monday: string): Promise<UsWeek> {
+export const loadUsWeek = (monday: string) => loadUsDays(weekdays(monday));
+
+export async function loadUsDays(dates: string[]): Promise<UsWeek> {
   if (!hasKey()) return { state: "noKey" };
-  const dates = weekdays(monday);
   const [symbols, ...answers] = await Promise.all([names(), ...dates.map(calendarDay)]);
   const byTicker = symbols.state === "ok" ? symbols.value : new Map<string, string>();
   const days = answers.map((a, i): UsDay => {
     const date = dates[i];
     if (a.state === "ok") return { date, state: "ok", rows: marketDay(a.value, date, byTicker) };
-    return { date, state: "error", message: a.state === "error" ? a.message : "Finnhub is not set up" };
+    return { date, state: "error", message: a.state === "error" ? a.message : "Finnhub is not set up", ...(a.state === "error" && a.limited ? { limited: true } : {}) };
   });
   return { state: "ok", days, hasNames: symbols.state === "ok" };
 }
