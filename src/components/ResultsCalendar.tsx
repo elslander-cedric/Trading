@@ -142,6 +142,13 @@ export function ResultsCalendar() {
         only. Companies with the largest expected revenue come first, as a rough order by size.
         {week?.state === "ok" && !week.hasNames && " Finnhub's company names could not be loaded, so only tickers are shown and searched."}
       </p>
+      <p className="mt-1 text-xs opacity-60">
+        To check a date by hand:{" "}
+        <a href="https://www.earningswhispers.com/calendar" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+          open Earnings Whispers
+        </a>
+        , where you can hide unconfirmed dates. The app takes nothing from that site.
+      </p>
     </section>
   );
 }
