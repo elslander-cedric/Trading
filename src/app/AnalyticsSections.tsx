@@ -233,7 +233,7 @@ export async function YearToDateSection() {
         <h2 className="mb-3 text-lg font-semibold">This year</h2>
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
           <p className="font-semibold">The Flex report could not be loaded</p>
-          <p className="mt-1">{result.message} Retrying in 10 minutes.</p>
+          <p className="mt-1">{result.message}</p>
         </div>
       </section>
     );
