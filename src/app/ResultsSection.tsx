@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { ResultsPanel } from "@/components/ResultsPanel";
 import { loadUpcomingResults } from "@/lib/results/load";
 
-/** Overview tab: when the companies behind Positions, Options and open Trade Ideas next publish results. */
+/** Overview tab: when the companies behind Positions, Options, open Trade Ideas and followed Stocks next publish results. */
 export async function ResultsSection() {
   await connection();
   const { rows, etfs, today, notes } = await loadUpcomingResults();

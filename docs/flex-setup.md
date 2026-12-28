@@ -43,6 +43,7 @@ Restart `npm run dev` so the app picks them up. The page then shows a **Realized
 ## Notes
 
 - **Rate limit:** IBKR allows 1 request per second and 10 per minute per token. Flex data only changes once a day, so the app caches each report for 6 hours.
+- **When IBKR refuses the token or query** (errors 1010 to 1016), or locks it after too many failures (1025), the app waits 6 hours before asking again, also across restarts. IBKR doesn't say how long a lock lasts. A changed token or query id in `.env.local` is tried at once after a restart. If you corrected something in the Client Portal instead, stop the app and delete `.cache/flex-pause.json` before starting it again.
 - **New token:** generating a new token invalidates the old one. Update `.env.local` when you do.
 
 ## 4. Extend the query for history

@@ -1,4 +1,5 @@
 import "server-only";
+import { activePause, isRefusal, startPause } from "./flex-pause";
 import { buildYearToDate, currentYearRange, parseFlexReply, type FlexDay, type FlexStatement, type YearToDate } from "./flex";
 
 /**
@@ -13,7 +14,7 @@ const VERSION = "3";
 const TTL_MS = 6 * 60 * 60 * 1000; // Flex data changes once a day.
 const POLL_DELAY_MS = 5_000; // Keeps one fetch within IBKR's 10 requests per minute.
 const MAX_POLLS = 30; // A full year with daily breakout can take IBKR over a minute.
-/** After a failure, wait before asking again: repeated failures can lock the token (error 1025). */
+/** After a failure, wait before asking again. A refusal of the token or query waits longer: see flex-pause.ts. */
 const ERROR_BACKOFF_MS = 10 * 60 * 1000;
 /** A report that was still being generated is not a failure; ask again soon. */
 const PENDING_BACKOFF_MS = 60 * 1000;
@@ -49,7 +50,7 @@ export class FlexPendingError extends FlexError {}
 type Cached = { report: FlexReport; fetchedAt: Date };
 const store = globalThis as {
   __flexReportCache?: Cached;
-  __flexInflight?: Promise<FlexReport>;
+  __flexInflight?: Promise<void>;
   __flexLastError?: { message: string; retryAt: number };
 };
 
@@ -79,8 +80,17 @@ async function call(endpoint: "SendRequest" | "GetStatement", token: string, par
 export async function fetchFlexReport(range?: { from: string; to: string }): Promise<FlexReport> {
   const credentials = flexCredentials();
   if (!credentials) throw new FlexError("Flex is not configured.");
-  const { token, queryId } = credentials;
+  const pause = await activePause(credentials);
+  if (pause) throw new FlexError(pause.message, pause.code);
+  try {
+    return await requestReport(credentials, range);
+  } catch (error) {
+    if (error instanceof FlexError && isRefusal(error.code)) await startPause(credentials, error.code, error.message);
+    throw error;
+  }
+}
 
+async function requestReport({ token, queryId }: { token: string; queryId: string }, range?: { from: string; to: string }): Promise<FlexReport> {
   const sent = parseFlexReply(
     await call("SendRequest", token, { q: queryId, ...(range ? { fd: range.from, td: range.to } : {}) }),
   );
@@ -110,21 +120,29 @@ export async function loadCurrentYear(): Promise<CurrentYearResult> {
     return hit ? { state: "ok", ...hit, stale: true } : { state: "error", message: lastError.message };
   }
 
-  try {
-    store.__flexInflight ??= fetchFlexReport(currentYearRange(new Date())).finally(() => {
+  // Every part of the page waits for the same fetch, which also records and logs its outcome once.
+  store.__flexInflight ??= fetchFlexReport(currentYearRange(new Date()))
+    .then(
+      (report) => {
+        store.__flexReportCache = { report, fetchedAt: new Date() };
+        store.__flexLastError = undefined;
+      },
+      (error) => {
+        const message = error instanceof FlexError ? error.message : "Unexpected error reading the Flex report.";
+        console.warn(`Flex refresh failed: ${message}`);
+        const backoff = error instanceof FlexPendingError ? PENDING_BACKOFF_MS : ERROR_BACKOFF_MS;
+        store.__flexLastError = { message, retryAt: Date.now() + backoff };
+      },
+    )
+    .finally(() => {
       store.__flexInflight = undefined;
     });
-    const report = await store.__flexInflight;
-    store.__flexReportCache = { report, fetchedAt: new Date() };
-    store.__flexLastError = undefined;
-    return { state: "ok", ...store.__flexReportCache, stale: false };
-  } catch (error) {
-    const message = error instanceof FlexError ? error.message : "Unexpected error reading the Flex report.";
-    console.warn(`Flex refresh failed: ${message}`);
-    const backoff = error instanceof FlexPendingError ? PENDING_BACKOFF_MS : ERROR_BACKOFF_MS;
-    store.__flexLastError = { message, retryAt: Date.now() + backoff };
-    return hit ? { state: "ok", ...hit, stale: true } : { state: "error", message };
-  }
+  await store.__flexInflight;
+
+  const latest = store.__flexReportCache;
+  const failed = store.__flexLastError;
+  if (latest) return { state: "ok", ...latest, stale: failed !== undefined };
+  return { state: "error", message: failed?.message ?? "Unexpected error reading the Flex report." };
 }
 
 export async function loadYearToDate(): Promise<FlexResult> {

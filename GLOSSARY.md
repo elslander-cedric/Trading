@@ -246,6 +246,10 @@ _Avoid_: Wizard, analysis, screen
 The day a company next publishes its quarterly, half-yearly or annual results. It is entered by the user from the company's own calendar, or expected: a provider's date that the company may not have confirmed. An entered date goes first. ETFs have none.
 _Avoid_: Earnings call, reporting date, event
 
+**Followed Stock**:
+A Stock the user added to Upcoming results without holding it or having a Trade Idea for it. Only its Results Date is shown, no price.
+_Avoid_: Watchlist (that shows prices), favourite
+
 **Evidence**:
 The facts a Research Checklist gathered, each with its source and time, frozen when the Trade Idea is saved. Refreshing makes a new version and keeps the old one.
 _Avoid_: Data, analysis, snapshot

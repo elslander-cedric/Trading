@@ -1,6 +1,7 @@
 import "server-only";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { cacheDir } from "../cache-dir";
 import { DAILY_LIMIT, dueSymbols, emptyLookups, europeanOutcome, europeanSymbol, parseAnswer, PROVIDER, usedOn, withAnswer, type Listing, type Lookups } from "./european";
 import type { ProviderOutcome } from "./results";
 
@@ -13,7 +14,7 @@ import type { ProviderOutcome } from "./results";
 const URL_BASE = "https://api.globalearningsapi.com/v1/earnings";
 const RETRY_MS = 5 * 60 * 1000;
 
-const cacheFile = () => path.join(process.env.TRADING_CACHE_DIR ?? path.join(process.cwd(), ".cache"), "global-earnings.json");
+const cacheFile = () => path.join(cacheDir(), "global-earnings.json");
 const apiKey = () => process.env.GLOBAL_EARNINGS_API_KEY?.trim();
 
 type State = { queue: Promise<unknown>; failure: { until: number; message: string } | null; /** The same as the file, so an unwritable disk can't spend the limit again and again. */ lookups: Lookups | null };

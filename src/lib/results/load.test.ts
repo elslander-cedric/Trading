@@ -15,14 +15,17 @@ vi.mock("../portfolio/load-backend", () => ({
 vi.mock("../ideas/store", () => ({ listIdeas: async () => [{ state: "draft", actBy: null, instrument: { conid: 10, symbol: "S10", name: "Name 10", exchange: "ENEXT.BE", currency: "EUR", type: "Stock" } }, { state: "dropped", actBy: null, instrument: { conid: 12, type: "Stock" } }] }));
 const prepared = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("./european-gather", () => ({ prepareEuropean: prepared }));
+const followed = (conid: number) => ({ conid, symbol: `S${conid}`, name: `Name ${conid}`, exchange: "ENEXT.BE", currency: "EUR", type: "Stock" });
+vi.mock("./store", () => ({ listFollowed: async () => [followed(1), followed(20)] }));
 vi.mock("./gather", () => ({ resultsFor: async () => ({ known: null, other: null, reason: "none" }) }));
 
-it("lists held Stocks, the Stocks behind Options and open ideas once each, and names what it can't place", async () => {
+it("lists held Stocks, the Stocks behind Options, open ideas and followed Stocks once each, and names what it can't place", async () => {
   const { loadUpcomingResults } = await import("./load");
   const { rows, etfs, notes } = await loadUpcomingResults();
   expect(rows.map((r) => [r.conid, r.reasons])).toEqual([
-    [1, ["Position", "Option"]],
+    [1, ["Position", "Option", "Followed"]],
     [10, ["Option", "Trade Idea"]],
+    [20, ["Followed"]],
   ]);
   expect(prepared).toHaveBeenCalledTimes(1);
   expect(etfs).toBe(1);

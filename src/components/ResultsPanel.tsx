@@ -1,19 +1,105 @@
 "use client";
 
 import { Fragment, useState, useTransition } from "react";
-import { removeResultsDateAction, saveResultsDateAction, type ResultsDateResult } from "@/app/results/actions";
+import { searchAction, type SearchResult } from "@/app/ideas/actions";
+import { followAction, removeResultsDateAction, saveResultsDateAction, unfollowAction, type ResultsDateResult } from "@/app/results/actions";
 import { formatResultsDate, inDays, SESSION_LABEL, type ResultsDate, type ResultsRow } from "@/lib/results/results";
 
 const input = "rounded border border-current/20 bg-transparent px-2 py-1 text-sm";
 const button = "rounded border border-current/20 px-2 py-1 text-xs hover:bg-current/5 disabled:opacity-40";
 
-/** The list of upcoming results, soonest first, with a form per company to enter its date. */
+/** A search box to follow a Stock, and the list of upcoming results under it. */
 export function ResultsPanel({ rows, today }: { rows: ResultsRow[]; today: string }) {
+  return (
+    <div className="space-y-3">
+      <AddStock listed={new Set(rows.filter((r) => r.reasons.includes("Followed")).map((r) => r.conid))} />
+      <ResultsTable rows={rows} today={today} />
+    </div>
+  );
+}
+
+function AddStock({ listed }: { listed: Set<number> }) {
+  const [query, setQuery] = useState("");
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [message, setMessage] = useState<{ text: string; /** The Stock just added; the message goes once it is no longer followed. */ conid?: number } | null>(null);
+  const [pending, startTransition] = useTransition();
+  const stocks = result?.state === "ok" ? result.instruments.filter((i) => i.type === "Stock") : [];
+
+  const search = () =>
+    startTransition(async () => {
+      setMessage(null);
+      setResult(await searchAction(query));
+    });
+  const add = (conid: number, symbol: string) =>
+    startTransition(async () => {
+      const r = await followAction(conid);
+      setMessage(r.ok ? { text: `${symbol} added.`, conid } : { text: r.message });
+      if (!r.ok) return;
+      setResult(null);
+      setQuery("");
+    });
+
+  return (
+    <div>
+      <form
+        className="flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          search();
+        }}
+      >
+        <label className="text-sm" htmlFor="follow-search">
+          Add a Stock
+        </label>
+        <input id="follow-search" className={input} placeholder="Ticker or company name" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <button type="submit" className={button} disabled={pending || query.trim() === ""}>
+          {pending ? "Working…" : "Search"}
+        </button>
+        {result && (
+          <button type="button" className={button} onClick={() => setResult(null)}>
+            Close
+          </button>
+        )}
+        <p role="status" className="text-sm">
+          {message && (message.conid === undefined || listed.has(message.conid)) && message.text}
+        </p>
+      </form>
+      {result?.state === "backend-down" && <p className="mt-2 text-sm opacity-70">Search needs the trading backend and IB Gateway. See the status line above.</p>}
+      {result?.state === "error" && <p className="mt-2 text-sm">{result.message}</p>}
+      {result?.state === "ok" && stocks.length === 0 && (
+        <p className="mt-2 text-sm opacity-70">{result.instruments.length > 0 ? "Only ETFs found, and those publish no results." : "No Stocks found."}</p>
+      )}
+      {stocks.length > 0 && (
+        <ul className="mt-2 max-h-72 divide-y divide-current/10 overflow-y-auto rounded-lg border border-current/10 text-sm">
+          {stocks.map((i) => (
+            <li key={i.conid}>
+              <button
+                type="button"
+                className="flex w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-current/5 disabled:opacity-50"
+                disabled={pending || listed.has(i.conid)}
+                onClick={() => add(i.conid, i.symbol)}
+              >
+                <span className="font-semibold">{i.symbol}</span>
+                <span className="truncate opacity-70">{i.name}</span>
+                <span className="ml-auto whitespace-nowrap text-xs opacity-60">
+                  {listed.has(i.conid) ? "Followed" : `${i.exchange} · ${i.currency}`}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Soonest first, with a form per company to enter its date. */
+function ResultsTable({ rows, today }: { rows: ResultsRow[]; today: string }) {
   const [editing, setEditing] = useState<number | null>(null);
   if (rows.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm opacity-60">
-        No Stocks to follow: nothing in Positions, held Options or open Trade Ideas.
+        Nothing listed yet. Your Stock Positions, the Stocks behind held Options and open Trade Ideas appear here by themselves; search above to add any other Stock.
       </p>
     );
   }
@@ -46,6 +132,7 @@ export function ResultsPanel({ rows, today }: { rows: ResultsRow[]; today: strin
                     {r.known?.status === "entered" ? "Change" : "Enter date"}
                     <span className="sr-only"> for {r.symbol}</span>
                   </button>
+                  {r.reasons.includes("Followed") && <Unfollow conid={r.conid} symbol={r.symbol} />}
                 </td>
               </tr>
               {editing === r.conid && (
@@ -60,6 +147,33 @@ export function ResultsPanel({ rows, today }: { rows: ResultsRow[]; today: strin
         </tbody>
       </table>
     </div>
+  );
+}
+
+function Unfollow({ conid, symbol }: { conid: number; symbol: string }) {
+  const [message, setMessage] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        className={`${button} ml-2`}
+        onClick={() =>
+          startTransition(async () => {
+            const r = await unfollowAction(conid);
+            setMessage(r.ok ? null : r.message);
+          })
+        }
+      >
+        Stop following<span className="sr-only"> {symbol}</span>
+      </button>
+      {message && (
+        <p role="alert" className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+          {message}
+        </p>
+      )}
+    </>
   );
 }
 
