@@ -7,7 +7,7 @@ import { listIdeas } from "../ideas/store";
 import { loadPortfolioFromBackend } from "../portfolio/load-backend";
 import { prepareEuropean } from "./european-gather";
 import { resultsFor } from "./gather";
-import { mergeInterests, sortRows, type Interest, type ResultsReason, type ResultsRow } from "./results";
+import { mergeInterests, sortRows, type Company, type Interest, type ResultsReason, type ResultsRow } from "./results";
 import { listFollowed } from "./store";
 
 /** Upcoming results for Stock Positions, the Stocks behind held Options and CFDs, open Trade Ideas and followed Stocks. */
@@ -29,9 +29,7 @@ async function lookUp(conids: number[]): Promise<void> {
   }
 }
 
-export async function loadUpcomingResults(): Promise<UpcomingResults> {
-  const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+async function loadCompanies(today: string): Promise<{ companies: Company[]; etfs: number; notes: string[] }> {
   const notes: string[] = [];
   const interests: Interest[] = [];
   const add = (instrument: IdeaInstrument, reason: ResultsReason) => {
@@ -77,7 +75,19 @@ export async function loadUpcomingResults(): Promise<UpcomingResults> {
     notes.push(`Followed Stocks are left out: ${error instanceof Error ? error.message : String(error)}`);
   }
 
-  const { companies, etfs } = mergeInterests(interests);
+  return { ...mergeInterests(interests), notes };
+}
+
+/** The same Stocks as Finnhub tickers, to mark them in the US results calendar. Asks no provider anything. */
+export async function loadOwnUsTickers(): Promise<{ tickers: string[]; notes: string[] }> {
+  const { companies, notes } = await loadCompanies(new Date().toISOString().slice(0, 10));
+  return { tickers: companies.flatMap((c) => finnhubSymbol(c) ?? []), notes };
+}
+
+export async function loadUpcomingResults(): Promise<UpcomingResults> {
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const { companies, etfs, notes } = await loadCompanies(today);
   await prepareEuropean(companies.filter((c) => finnhubSymbol(c) === null), now);
   const rows: ResultsRow[] = [];
   for (let i = 0; i < companies.length; i += PARALLEL) {
