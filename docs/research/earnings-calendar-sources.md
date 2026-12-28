@@ -305,3 +305,14 @@ Neither can feed the app. Their layouts did shape the Results tab: a week at a t
 
 - **Earnings Whispers:** its terms ban "bots, crawlers, spiders, scripts, headless browsers, or any automated means". Its data page offers licensed feeds from USD 2,495 a month. Reading the calendar by hand is allowed for personal use, and it can hide unconfirmed dates, so it is a useful check. Sources: https://www.earningswhispers.com/calendar, https://www.earningswhispers.com/terms and https://www.earningswhispers.com/data
 - **Polymarket:** its earnings page showed only a few companies a day, with no source or confirmed label. Its terms ban scraping, and its public API documents no earnings calendar. It bars people in Belgium from trading, but not from reading. Sources: https://polymarket.com/earnings, https://polymarket.com/tos and https://docs.polymarket.com/
+
+## Addendum: Global Earnings API trial (2026-12-28)
+
+One request on the free plan for ten Stocks: KBC, UCB, Umicore, Melexis, Barco and Kinepolis (Brussels), ING (Amsterdam), Engie (Paris), Siemens and SAP (Xetra).
+
+- **Coverage:** all ten were found, the smaller Belgian companies included. The free plan does return the `confirmed` flag.
+- **Dates:** nine of ten matched the companies' own. Engie was again a week late (4 March 2027 instead of 25 February).
+- **The flag failed the test:** all ten were marked confirmed, the wrong Engie date included. It can't be used to tell confirmed dates from expected ones.
+- **Fiscal periods are unreliable:** Barco's full-year 2026 results were labelled Q1 2027, and Siemens' first quarter of fiscal 2027 was labelled Q4 2026.
+- **Limits of this check:** ten Stocks on one day. The companies' dates for Melexis, Barco, Kinepolis and SAP came from search excerpts of their own pages, as those pages refused access.
+- **Free plan:** no time limit is stated, but the terms let the provider end free features. Sources: https://globalearningsapi.com/pricing and https://globalearningsapi.com/terms

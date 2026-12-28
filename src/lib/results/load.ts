@@ -1,9 +1,11 @@
 import "server-only";
 import { contractDetails } from "../backend/client";
+import { finnhubSymbol } from "../ideas/finnhub";
 import { toInstruments } from "../ideas/instruments";
 import { effectiveState, type IdeaInstrument } from "../ideas/model";
 import { listIdeas } from "../ideas/store";
 import { loadPortfolioFromBackend } from "../portfolio/load-backend";
+import { prepareEuropean } from "./european-gather";
 import { resultsFor } from "./gather";
 import { mergeInterests, sortRows, type Interest, type ResultsReason, type ResultsRow } from "./results";
 
@@ -69,6 +71,7 @@ export async function loadUpcomingResults(): Promise<UpcomingResults> {
   }
 
   const { companies, etfs } = mergeInterests(interests);
+  await prepareEuropean(companies.filter((c) => finnhubSymbol(c) === null), now);
   const rows: ResultsRow[] = [];
   for (let i = 0; i < companies.length; i += PARALLEL) {
     rows.push(...(await Promise.all(companies.slice(i, i + PARALLEL).map(async (c) => ({ ...c, ...(await resultsFor(c, now)) })))));

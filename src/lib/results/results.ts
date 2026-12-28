@@ -1,7 +1,7 @@
 /**
  * Results Dates (GLOSSARY.md), as pure functions: when a company next publishes its results.
  * A date the user entered from the company's own calendar beats a provider's, which is only
- * expected: Finnhub doesn't say which dates the company has confirmed.
+ * expected: neither provider tells reliably which dates the company has confirmed.
  */
 
 export type ResultsSession = "before" | "during" | "after";
@@ -26,10 +26,10 @@ export type ResultsDate = {
 export type ResultsOutcome = { known: ResultsDate | null; other: ResultsDate | null; reason: string | null };
 
 export type ProviderOutcome =
-  | { state: "ok"; result: ResultsDate | null }
-  | { state: "error"; message: string }
-  | { state: "noKey" }
-  | { state: "notCovered" };
+  | { state: "ok"; result: ResultsDate }
+  /** No date, and why: not set up, not covered or none listed. */
+  | { state: "none"; reason: string }
+  | { state: "error"; message: string };
 
 /** How far ahead Finnhub is asked: a full quarter, with room for a late one. */
 export const HORIZON_DAYS = 120;
@@ -76,17 +76,10 @@ export function nextFromCalendar(rows: CalendarRow[], symbol: string, today: str
 /** Entered wins while it lies ahead; once it has passed, the provider's next date takes over. */
 export function resolveResults(entered: ResultsDate | null, provider: ProviderOutcome, today: string): ResultsOutcome {
   const current = entered && entered.date >= today ? entered : null;
-  const expected = provider.state === "ok" && provider.result && provider.result.date >= today ? provider.result : null;
+  const expected = provider.state === "ok" && provider.result.date >= today ? provider.result : null;
   if (current) return { known: current, other: expected && expected.date !== current.date ? expected : null, reason: null };
   if (expected) return { known: expected, other: null, reason: null };
-  const reason =
-    provider.state === "noKey"
-      ? "Finnhub is not set up (docs/finnhub-setup.md)"
-      : provider.state === "notCovered"
-        ? "Finnhub is used for US listings only"
-        : provider.state === "error"
-          ? provider.message
-          : `Finnhub lists no date in the next ${HORIZON_DAYS} days`;
+  const reason = provider.state === "none" ? provider.reason : provider.state === "error" ? provider.message : "The date found has passed";
   return { known: null, other: null, reason: entered ? `The date you entered has passed. ${reason}` : reason };
 }
 
