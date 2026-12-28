@@ -296,3 +296,12 @@ Leave out: month view, EPS estimates, notifications and past results. Steps 1 to
 **Studies**
 - [S1] Boulland and Dessaint, "Announcing the Announcement", April 2015 (PDF): https://www.wiwi.hu-berlin.de/en/Professorships/bwl/finance/seminars/papers-fin-acc-res-seminars/15s/boulland.pdf
 - [S2] deHaan, Shevlin and Thornock, "Market (In)Attention and Earnings Announcement Timing", February 2014, abridged (PDF): https://www.uts.edu.au/sites/default/files/aut14feb27DeHaan.pdf
+
+---
+
+## Addendum: two sites the user suggested (read 2026-12-28)
+
+Neither can feed the app. Their layouts did shape the Results tab: a week at a time, with companies under before open and after close.
+
+- **Earnings Whispers:** its terms ban "bots, crawlers, spiders, scripts, headless browsers, or any automated means". Its data page offers licensed feeds from USD 2,495 a month. Reading the calendar by hand is allowed for personal use, and it can hide unconfirmed dates, so it is a useful check. Sources: https://www.earningswhispers.com/calendar, https://www.earningswhispers.com/terms and https://www.earningswhispers.com/data
+- **Polymarket:** its earnings page showed only a few companies a day, with no source or confirmed label. Its terms ban scraping, and its public API documents no earnings calendar. It bars people in Belgium from trading, but not from reading. Sources: https://polymarket.com/earnings, https://polymarket.com/tos and https://docs.polymarket.com/

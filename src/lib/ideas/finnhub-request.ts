@@ -7,7 +7,7 @@ const BASE = "https://finnhub.io/api/v1";
 export type FinnhubAnswer<T> = { state: "ok"; value: T } | { state: "error"; message: string } | { state: "noKey" };
 
 /** `parse` may throw on an answer it can't read. */
-export async function finnhubRequest<T>(path: string, params: Record<string, string>, parse: (json: unknown) => T): Promise<FinnhubAnswer<T>> {
+export async function finnhubRequest<T>(path: string, params: Record<string, string>, parse: (json: unknown) => T, timeoutMs = 10_000): Promise<FinnhubAnswer<T>> {
   const key = process.env.FINNHUB_API_KEY?.trim();
   if (!key) return { state: "noKey" };
   try {
@@ -15,7 +15,7 @@ export async function finnhubRequest<T>(path: string, params: Record<string, str
     const response = await fetch(`${BASE}/${path}?${new URLSearchParams(params)}`, {
       headers: { "X-Finnhub-Token": key },
       cache: "no-store",
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.status === 401) return { state: "error", message: "Finnhub refused the API key" };
     if (response.status === 403) return { state: "error", message: "Finnhub's free plan doesn't cover this" };

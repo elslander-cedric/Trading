@@ -1,6 +1,6 @@
 # Finnhub setup
 
-The Research Checklist shows Finnhub's free headlines next to IBKR's (ADR 0004): company news for US listings, and general market news. Finnhub also gives the expected Results Dates of US listings, in the checklist and in Upcoming results on the Overview tab. It needs a free API key. Without one, the checklist says so and everything else works.
+The Research Checklist shows Finnhub's free headlines next to IBKR's (ADR 0004): company news for US listings, and general market news. Finnhub also gives the expected Results Dates of US listings, in the checklist and in Upcoming results on the Overview tab, and fills the US calendar on the Results tab. It needs a free API key. Without one, the checklist says so and everything else works.
 
 You do these steps yourself. The key is a secret: it goes only into `.env.local` on your Mac, which git ignores. Never paste it into a chat or commit it.
 

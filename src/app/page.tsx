@@ -13,6 +13,7 @@ import { BackendStatusLine } from "./BackendStatus";
 import { CostsSection } from "./CostsSection";
 import { ExportSection } from "./ExportSection";
 import { DividendProjectionSection } from "./DividendProjectionSection";
+import { ResultsCalendar } from "@/components/ResultsCalendar";
 import { ResultsSection } from "./ResultsSection";
 import { TradingModeHeader } from "./TradingModeHeader";
 
@@ -103,6 +104,11 @@ export default function Page() {
                 <IdeasSection />
               </Suspense>
             ),
+          },
+          {
+            id: "results",
+            label: "Results",
+            content: <ResultsCalendar />,
           },
           {
             id: "options",
