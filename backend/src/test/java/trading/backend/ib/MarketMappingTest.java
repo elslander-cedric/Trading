@@ -64,7 +64,8 @@ class MarketMappingTest {
         d.stockType("COMMON");
         d.industry("Technology");
         d.category("Semiconductors");
-        assertEquals(new MarketMapping.Instrument(117902840, "ASML", "ASML HOLDING NV", "STK", "AEB", "EUR", "COMMON", "Technology", "Semiconductors", null),
+        d.secIdList(List.of(new com.ib.client.TagValue("ISIN", "NL0010273215")));
+        assertEquals(new MarketMapping.Instrument(117902840, "ASML", "ASML HOLDING NV", "STK", "AEB", "EUR", "COMMON", "Technology", "Semiconductors", null, "NL0010273215"),
                 MarketMapping.instrumentOf(d));
     }
 
@@ -82,6 +83,7 @@ class MarketMappingTest {
         var instrument = MarketMapping.instrumentOf(d);
         assertEquals(4815747, instrument.underConId());
         assertNull(instrument.industry());
+        assertNull(instrument.isin());
     }
 
     @Test

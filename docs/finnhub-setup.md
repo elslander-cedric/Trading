@@ -1,0 +1,21 @@
+# Finnhub setup
+
+The Research Checklist shows Finnhub's free headlines next to IBKR's (ADR 0004): company news for US listings, and general market news. It needs a free API key. Without one, the checklist says so and everything else works.
+
+You do these steps yourself. The key is a secret: it goes only into `.env.local` on your Mac, which git ignores. Never paste it into a chat or commit it.
+
+1. Create a free account at [finnhub.io](https://finnhub.io/register). Choose the free plan; don't enter a card.
+2. Copy the API key from the dashboard.
+3. Add it to `.env.local` in the project root (next to `package.json`):
+
+   ```
+   FINNHUB_API_KEY=paste-the-key-here
+   ```
+
+4. Restart the app, open a US stock on the Ideas tab and look at Market context and News.
+
+## Good to know
+
+- **What Finnhub sees:** the US tickers you research, and your key. Nothing about the Account, Positions or orders.
+- **Personal use only:** Finnhub's [terms](https://finnhub.io/terms-of-service) forbid sharing its data. Don't publish screenshots or saved ideas that hold its headlines.
+- **When you stop using Finnhub:** its terms require deleting all its data. Saved ideas keep headlines, so remove the Evidence items whose source starts with "Finnhub" from the idea files (ADR 0003). The app has no button for this yet.

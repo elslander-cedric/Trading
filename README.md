@@ -7,11 +7,13 @@ A personal, local-only trading app for one LYNX (Interactive Brokers) Account. S
 The app reads the Account through IB Gateway, IBKR's login app on this Mac, and a Java service in `backend/` that holds the connection (ADR 0005). Set up IB Gateway and the TWS API once, as described in [docs/ib-gateway-setup.md](docs/ib-gateway-setup.md). The backend needs Java 25 and `backend/local.properties` pointing at your TWS API install (see `backend/local.properties.example`). Then run:
 
 ```bash
-scripts/start.sh                # IB Gateway on the live Account (port 4001)
-IB_PORT=4002 scripts/start.sh   # IB Gateway on the Paper Account (port 4002)
+scripts/start.sh   # asks: Paper Account or real (live) Account
+scripts/stop.sh    # stops the app, the backend and IB Gateway
 ```
 
-The script checks that IB Gateway is listening on `IB_PORT`. If it is not, it opens the IB Gateway app: log in there with your LYNX account (IB API, Live or Paper Trading) and approve 2FA in the phone app. It then builds and starts the backend and the app, unless either is already running, and opens http://localhost:3000 once IB Gateway answers. The login lasts at most a day. Ctrl-C stops whatever the script started. The backend's output goes to `backend/build/backend.out`. `APP_PORT` and `BACKEND_PORT` move the app and the backend off 3000 and 4100.
+To skip the question, set IB Gateway's port: `IB_PORT=4002 scripts/start.sh` for paper, `IB_PORT=4001` for live. `scripts/stop.sh --keep-gateway` leaves IB Gateway logged in, so the next start needs no 2FA. To switch between paper and live, run `scripts/stop.sh` and start again.
+
+The start script checks that IB Gateway is listening on `IB_PORT`. If it is not, it opens the IB Gateway app: log in there with your LYNX account (IB API, Live or Paper Trading) and approve 2FA in the phone app. It then builds and starts the backend and the app, unless either is already running (a backend running for the other account is refused), and opens http://localhost:3000 once IB Gateway answers. The login lasts at most a day. Ctrl-C stops whatever the script started. The backend's output goes to `backend/build/backend.out`. `APP_PORT` and `BACKEND_PORT` move the app and the backend off 3000 and 4100.
 
 To do the same by hand:
 
@@ -29,6 +31,10 @@ To do the same by hand:
    ```
 
 Optional: for realized P&L, dividends and Performance, set up an IBKR Flex Query and token as described in [docs/flex-setup.md](docs/flex-setup.md).
+
+Optional: for more headlines in the Research Checklist, add a free Finnhub key as described in [docs/finnhub-setup.md](docs/finnhub-setup.md).
+
+For Stocks listed in Brussels or Amsterdam, the News step also shows 90 days of official company announcements from the Belgian FSMA's STORI register and the Dutch AFM's register. These need no key. Of share buyback notices only the newest is shown, with a count of the rest.
 
 The app and the backend listen only on 127.0.0.1. Only the app's server talks to the backend, and only the backend talks to IB Gateway; the browser never does. The line under the Account status shows whether the backend and IB Gateway are connected. If the backend is not running, the Research Checklist's News and Analyst Views steps say so and the rest of the checklist still works.
 

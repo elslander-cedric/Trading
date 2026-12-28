@@ -17,6 +17,25 @@ export const NEWS_CHECKS: NewsCheck[] = [
   { step: "news", days: 7, providers: ["BRFG", "DJNL"], what: "Headlines" },
 ];
 
+/** The listing to ask IBKR's news for, when it isn't the idea's own. */
+export type NewsListing = { conid: number; symbol: string; name: string };
+
+const ASML_NASDAQ: NewsListing = { conid: 117902840, symbol: "ASML", name: "ASML on NASDAQ" };
+
+/**
+ * IBKR's free providers file headlines under the US listing only, so these European
+ * listings (by conid) use the US one. Listed by hand: matching on ticker or name could
+ * pick another company. Checked live on 2026-12-28.
+ */
+const US_NEWS_LISTINGS: Record<number, NewsListing> = {
+  117589399: ASML_NASDAQ, // Euronext Amsterdam
+  634508953: ASML_NASDAQ, // Frankfurt
+};
+
+export function usNewsListing(conid: number): NewsListing | null {
+  return US_NEWS_LISTINGS[conid] ?? null;
+}
+
 /** Headlines asked of IBKR per step, and the most shown. */
 export const NEWS_REQUEST_MAX = 50;
 export const NEWS_SHOWN_MAX = 15;
@@ -46,6 +65,8 @@ export type NewsEvidenceInput = {
   now: Date;
   providers: NewsProvider[];
   results: { check: NewsCheck; outcome: NewsCheckResult }[];
+  /** Set when the headlines come from another listing than the idea's; named in each source. */
+  listing?: NewsListing | null;
   /** For the headline times. Undefined is this machine's zone. */
   timeZone?: string;
 };
@@ -53,7 +74,7 @@ export type NewsEvidenceInput = {
 export function newsEvidence(input: NewsEvidenceInput): EvidenceItem[] {
   const at = input.now.toISOString();
   const nameOf = (code: string) => input.providers.find((p) => p.code === code)?.name ?? KNOWN_NAMES[code] ?? code;
-  const source = (codes: string[]) => `IBKR news, ${codes.map((c) => `${nameOf(c)} (${c})`).join("; ")}`;
+  const source = (codes: string[]) => `IBKR news, ${codes.map((c) => `${nameOf(c)} (${c})`).join("; ")}${input.listing ? `, for ${input.listing.name}` : ""}`;
   const items: EvidenceItem[] = [];
 
   for (const { check, outcome } of input.results) {

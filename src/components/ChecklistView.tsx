@@ -54,7 +54,15 @@ export function ChecklistView({
                   {items.map((i, n) => (
                     <div key={`${n}-${i.label}`}>
                       <dt className="text-xs opacity-60">{i.label}</dt>
-                      <dd>{i.value}</dd>
+                      <dd>
+                        {i.url ? (
+                          <a href={i.url} target="_blank" rel="noreferrer" className="underline decoration-current/30 underline-offset-2 hover:decoration-current">
+                            {i.value}
+                          </a>
+                        ) : (
+                          i.value
+                        )}
+                      </dd>
                       <dd className="text-xs opacity-40">
                         {i.source}
                         {i.asOf.length === 10 ? ` · ${new Date(`${i.asOf}T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC" })}` : ""}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NEWS_CHECKS, NEWS_SHOWN_MAX, newsEvidence, splitProviders } from "./news";
+import { NEWS_CHECKS, NEWS_SHOWN_MAX, newsEvidence, splitProviders, usNewsListing } from "./news";
 
 const now = new Date("2026-12-18T12:00:00Z");
 const allThree = [
@@ -25,7 +25,25 @@ describe("splitProviders", () => {
   });
 });
 
+describe("usNewsListing", () => {
+  it("uses the NASDAQ listing for ASML in Amsterdam and Frankfurt", () => {
+    expect(usNewsListing(117589399)?.conid).toBe(117902840);
+    expect(usNewsListing(634508953)?.conid).toBe(117902840);
+  });
+
+  it("leaves every other contract on its own listing", () => {
+    expect(usNewsListing(117902840)).toBeNull(); // ASML on NASDAQ itself
+    expect(usNewsListing(917964)).toBeNull(); // KBC
+  });
+});
+
 describe("newsEvidence", () => {
+  it("names the other listing in the source", () => {
+    const outcome = { state: "ok" as const, missing: [], result: { headlines: [headline("2026-12-07T18:04:26Z", "BRFUPDN", "New Street upgraded ASML (ASML) to Buy")], hasMore: false } };
+    const items = newsEvidence({ now, providers: allThree, results: [{ check: analysts, outcome }], listing: usNewsListing(117589399) });
+    expect(items[0].source).toBe("IBKR news, Briefing.com Analyst Actions (BRFUPDN), for ASML on NASDAQ");
+  });
+
   it("lists headlines newest first with their provider and time, and drops any outside the window", () => {
     const items = newsEvidence({
       now,

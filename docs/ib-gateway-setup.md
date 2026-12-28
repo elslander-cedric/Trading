@@ -16,7 +16,7 @@ The app's Java service uses IBKR's official Java client. It is read from the ins
 1. Download **IB Gateway (Latest)** for macOS from IBKR's site (search for "IB Gateway download" on interactivebrokers.com).
 2. Install it as a normal Mac app.
 3. Start it, choose **IB API** and **Live Trading**, and log in with your usual LYNX username and password. Approve 2FA in the phone app. (See ADR 0002: live, read-only until stage 2.)
-   - To test on the Paper Account instead: choose **Paper Trading**, log in with the Paper Account, and run `IB_PORT=4002 scripts/start.sh`.
+   - To test on the Paper Account instead: choose **Paper Trading**, log in with the Paper Account, and pick the paper account when `scripts/start.sh` asks.
    - IBKR allows one session per username, so logging in here logs out any other IBKR login with the same username, such as TWS or the mobile app's trading session.
    - If IBKR's IB Gateway does not accept the LYNX login, check LYNX's download page for its own build and tell Claude.
 
@@ -39,4 +39,4 @@ Click **OK**. IB Gateway keeps these settings.
 
 - Log in to IB Gateway once a day with 2FA.
 - IB Gateway restarts itself once a day. Keep the auto-restart time outside the hours you use the app (**Configure → Settings → Lock and Exit**).
-- `scripts/start.sh` checks that IB Gateway is listening on its API port (4001, or 4002 with `IB_PORT=4002` for paper). If not, it opens the IB Gateway app for you to log in, starts the Java service and the app, and opens the app once the port answers.
+- `scripts/start.sh` checks that IB Gateway is listening on its API port (4001 for live, 4002 for paper; it asks which account you want). If not, it opens the IB Gateway app for you to log in, starts the Java service and the app, and opens the app once the port answers. `scripts/stop.sh` stops all three, so the next start needs a new login; add `--keep-gateway` to stay logged in.

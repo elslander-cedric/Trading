@@ -29,7 +29,7 @@ export type IdeaInstrument = {
 export type EvidenceStep = "results" | "market" | "technicals" | "analysts" | "news";
 
 /** One fact, with where it came from and how current it is. */
-export type EvidenceItem = { step: EvidenceStep; label: string; value: string; source: string; asOf: string };
+export type EvidenceItem = { step: EvidenceStep; label: string; value: string; source: string; asOf: string; /** The article, for a headline that has one. */ url?: string };
 
 /** The Evidence one Research Checklist run gathered, frozen at `gatheredAt`. */
 export type EvidenceVersion = {

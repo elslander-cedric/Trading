@@ -4,20 +4,22 @@
 # you to log in (2FA), starts the backend and the app anyway, then opens the app once
 # IB Gateway answers. The backend connects to IB Gateway by itself as soon as it can.
 #
-# IB_PORT is IB Gateway's API port: 4001 (live, the default) or 4002 (paper). For the
-# Paper Account run `IB_PORT=4002 scripts/start.sh`; the backend is started with it.
+# It asks whether to use the Paper Account or the live Account. To skip the question, set
+# IB_PORT, IB Gateway's API port: `IB_PORT=4002 scripts/start.sh` for paper, 4001 for live.
+# Without a terminal to ask in, it uses live. The backend is started with the same port.
 # APP_PORT (3000) and BACKEND_PORT (4100) can be overridden the same way.
 #
-# A running backend or app is reused. Ctrl-C stops what this script started.
+# A running backend or app is reused. Ctrl-C stops what this script started;
+# scripts/stop.sh stops everything, IB Gateway too.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IB_PORT="${IB_PORT:-4001}"
+IB_PORT="${IB_PORT:-}"
 APP_PORT="${APP_PORT:-3000}"
 BACKEND_PORT="${BACKEND_PORT:-4100}"
 APP_URL="http://localhost:${APP_PORT}"
-export IB_PORT BACKEND_PORT
+export BACKEND_PORT
 
 pids=()
 cleanup() {
@@ -41,7 +43,43 @@ wait_for_port() {
   exit 1
 }
 
-account_kind() { [ "$IB_PORT" = 4001 ] && echo "Live Trading" || echo "Paper Trading"; }
+kind_of() { [ "$1" = 4001 ] && echo "Live Trading" || echo "Paper Trading"; }
+account_kind() { kind_of "$IB_PORT"; }
+
+# Sets IB_PORT: as given, else by asking. Enter alone picks nothing, so live is never an accident.
+choose_account() {
+  if [ -z "$IB_PORT" ] && [ ! -t 0 ]; then IB_PORT=4001; fi
+  if [ -z "$IB_PORT" ]; then
+    local paper="" live="" answer
+    if listening 4002; then paper="  (IB Gateway is logged in to this one)"; fi
+    if listening 4001; then live="  (IB Gateway is logged in to this one)"; fi
+    echo "Which account do you want to use?"
+    echo "  1) Paper account$paper"
+    echo "  2) Real (live) account$live"
+    while [ -z "$IB_PORT" ]; do
+      read -r -p "Type 1 or 2: " answer || { echo; echo "No account chosen." >&2; exit 1; }
+      case "$answer" in
+        1) IB_PORT=4002 ;;
+        2) IB_PORT=4001 ;;
+      esac
+    done
+  fi
+  export IB_PORT
+  echo "Using $(account_kind), IB Gateway port $IB_PORT."
+}
+
+# A running backend is reused, but only when it is for the chosen account.
+check_running_backend() {
+  local pid port
+  pid=$(lsof -tnP -iTCP:"$BACKEND_PORT" -sTCP:LISTEN 2>/dev/null | head -n 1) || true
+  [ -n "$pid" ] || return 0
+  port=$(ps eww -o command= -p "$pid" | tr ' ' '\n' | sed -n 's/^IB_PORT=//p' | head -n 1) || true
+  port="${port:-4001}" # the backend's own default
+  if [ "$port" != "$IB_PORT" ]; then
+    echo "A backend is already running for $(kind_of "$port"). Run scripts/stop.sh first, then start again." >&2
+    exit 1
+  fi
+}
 
 # The newest IB Gateway app, whatever its version: IBKR installs it in a folder named
 # after the version, e.g. ~/Applications/IB Gateway 10.54/IB Gateway 10.54.app.
@@ -60,7 +98,12 @@ check_ib_gateway() {
     echo "IB Gateway is listening on port $IB_PORT."
     return 0
   fi
-  local app
+  local app other=4001
+  if [ "$IB_PORT" = 4001 ]; then other=4002; fi
+  if listening "$other"; then
+    echo "IB Gateway is logged in to $(kind_of "$other"), not $(account_kind)."
+    echo "Log out there first, or run scripts/stop.sh and start again."
+  fi
   if app=$(ib_gateway_app); then
     echo "IB Gateway is not listening on port $IB_PORT. Opening $(basename "$app")..."
     open "$app"
@@ -113,6 +156,8 @@ open_app_when_logged_in() {
 }
 
 main() {
+  choose_account
+  check_running_backend
   trap cleanup EXIT INT TERM
   check_ib_gateway
   start_backend

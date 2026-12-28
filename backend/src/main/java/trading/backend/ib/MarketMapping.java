@@ -23,9 +23,10 @@ public final class MarketMapping {
      * A listed contract. `stockType` is "ETF" for ETFs, "COMMON", "ADR", "REIT" and so on for Stocks.
      * `industry` and `category` are IBKR's classification, such as "Technology" and "Semiconductors";
      * null when IBKR gives none, as for ETFs and CFDs. `underConId` is the Underlying of an Option or CFD.
+     * `isin` is null when IBKR doesn't share it.
      */
     public record Instrument(int conId, String symbol, String name, String secType, String exchange, String currency, String stockType,
-            String industry, String category, Integer underConId) {}
+            String industry, String category, Integer underConId, String isin) {}
 
     /**
      * One market data snapshot. Prices are null when IBKR sent none. `close` is the previous
@@ -60,7 +61,12 @@ public final class MarketMapping {
         String exchange = blankToNull(c.primaryExch()) != null ? c.primaryExch() : c.exchange();
         String name = blankToNull(d.longName()) != null ? d.longName() : c.symbol();
         return new Instrument(c.conid(), c.symbol(), name, c.getSecType(), exchange, c.currency(), blankToNull(d.stockType()),
-                blankToNull(d.industry()), blankToNull(d.category()), d.underConid() > 0 ? d.underConid() : null);
+                blankToNull(d.industry()), blankToNull(d.category()), d.underConid() > 0 ? d.underConid() : null, isinOf(d));
+    }
+
+    private static String isinOf(ContractDetails d) {
+        if (d.secIdList() == null) return null;
+        return d.secIdList().stream().filter(t -> "ISIN".equals(t.m_tag)).map(t -> blankToNull(t.m_value)).filter(v -> v != null).findFirst().orElse(null);
     }
 
     /** IBKR's market data types: 1 real-time, 2 frozen, 3 delayed, 4 delayed and frozen. */
