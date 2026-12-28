@@ -2,13 +2,14 @@ import "server-only";
 import { BENCHMARKS } from "../benchmark/load";
 import { dailyBarsFor, marketSnapshots } from "../backend/client";
 import { buildEvidence, chartSeries, scanMarketFor, toQuote, type Mover, type Quote } from "./checklist";
+import { gatherFinnhubEvidence } from "./finnhub-gather";
 import { toBars, type Bar } from "./indicators";
 import type { EvidenceVersion, IdeaInstrument } from "./model";
 import { gatherNewsEvidence } from "./news-gather";
 import { runScan } from "./scanner";
 import { scanConids, scanRequest } from "./screener";
 
-/** Gathers the Research Checklist's IBKR data through the backend and turns it into Evidence. */
+/** Gathers the Research Checklist's data, from IBKR through the backend and headlines from Finnhub, and turns it into Evidence. */
 
 const VIX_CONID = 13455763; // CBOE Volatility Index, verified 2026-11-29
 const MOVERS = 5;
@@ -71,6 +72,8 @@ export async function gatherChecklist(instrument: IdeaInstrument): Promise<Check
     movers: mv,
   });
   // News and Analyst Views come from IB Gateway through the backend (ADR 0005).
-  evidence.items.push(...(await gatherNewsEvidence(instrument.conid)));
+  // Finnhub adds company and market headlines (ADR 0004).
+  const [ibkr, finnhub] = await Promise.all([gatherNewsEvidence(instrument.conid), gatherFinnhubEvidence(instrument)]);
+  evidence.items.push(...ibkr, ...finnhub);
   return { evidence, chart: chartSeries(bars) };
 }

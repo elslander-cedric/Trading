@@ -1,7 +1,7 @@
 import "server-only";
 import { BackendDownError, newsHeadlines, newsProviders, type NewsProvider } from "../backend/client";
 import type { EvidenceItem } from "./model";
-import { NEWS_CHECKS, NEWS_REQUEST_MAX, newsEvidence, splitProviders, type NewsCheckResult } from "./news";
+import { NEWS_CHECKS, NEWS_REQUEST_MAX, newsEvidence, splitProviders, usNewsListing, type NewsCheckResult } from "./news";
 
 /**
  * Gathers the News and Analyst Views steps through the Java backend (ADR 0005). Never
@@ -21,6 +21,7 @@ async function accountProviders(): Promise<NewsProvider[]> {
 }
 
 export async function gatherNewsEvidence(conid: number, now = new Date()): Promise<EvidenceItem[]> {
+  const listing = usNewsListing(conid);
   let providers: NewsProvider[];
   try {
     providers = await accountProviders();
@@ -34,14 +35,14 @@ export async function gatherNewsEvidence(conid: number, now = new Date()): Promi
     const { requested, missing } = splitProviders(check, providers);
     let outcome: NewsCheckResult;
     try {
-      const result = requested.length ? await newsHeadlines(conid, requested, check.days, NEWS_REQUEST_MAX) : null;
+      const result = requested.length ? await newsHeadlines(listing?.conid ?? conid, requested, check.days, NEWS_REQUEST_MAX) : null;
       outcome = { state: "ok", missing, result };
     } catch (error) {
       outcome = { state: "error", message: messageOf(error) };
     }
     results.push({ check, outcome });
   }
-  return newsEvidence({ now, providers, results });
+  return newsEvidence({ now, providers, results, listing });
 }
 
 function messageOf(error: unknown): string {

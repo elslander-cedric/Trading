@@ -36,6 +36,8 @@ Allocation takes its sector from `reqContractDetails`' industry, which the backe
 
 The Research Checklist's two news steps are headlines only, never article bodies: Analyst Views are the last 90 days of Briefing.com Analyst Actions (BRFUPDN), News the last 7 days of Briefing.com General Market Columns (BRFG) and Dow Jones Newsletters (DJNL). The app first asks IB Gateway which providers the account has and requests only those, because asking for a missing one fails the whole request (IBKR error 321). A missing provider shows as "Not available on this account". The Paper Account had all three on 2026-12-18. DJNL returned no headlines for any single stock tried, so in practice News is BRFG's company columns, which appear mostly around results.
 
+These providers file headlines under the US listing only: on 2026-12-28 ASML in Amsterdam had none in 90 days and ASML on NASDAQ had two. ASML's Amsterdam and Frankfurt listings therefore ask for the NASDAQ listing's headlines, and each source says so. The pairs are a hand-kept list by contract id in `src/lib/ideas/news.ts`, because matching on ticker or name could pick another company.
+
 ## Move complete (2026-12-18)
 
 Every tab now runs on IB Gateway through the backend, and the Client Portal gateway is gone from the code: its client (`src/lib/ibkr/`), `IBKR_GATEWAY_URL` and its login and restart steps in `scripts/start.sh`. The script now checks that IB Gateway is listening on `IB_PORT`, opens the IB Gateway app if it is not, and passes `IB_PORT` to the backend. The Flex Web Service is separate from both gateways and stays: the Flex history remains on the live Account by the user's choice.
