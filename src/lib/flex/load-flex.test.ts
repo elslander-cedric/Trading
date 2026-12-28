@@ -40,7 +40,7 @@ async function setUp(code: number) {
 it("asks once for the whole page, logs once, and stays quiet across restarts for six hours", async () => {
   const { fetch, warn, loadCurrentYear } = await setUp(1025);
   const results = await Promise.all(Array.from({ length: 10 }, loadCurrentYear));
-  expect(results.every((r) => r.state === "error" && r.message.includes("1025"))).toBe(true);
+  expect(results.every((r) => r.state === "error" && /1025.*waits until/.test(r.message))).toBe(true);
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(warn).toHaveBeenCalledTimes(1);
 
@@ -65,7 +65,7 @@ it("tries a new token at once", async () => {
 
 it("retries other failures after ten minutes", async () => {
   const { fetch, loadCurrentYear } = await setUp(1018);
-  await loadCurrentYear();
+  expect(await loadCurrentYear()).toMatchObject({ message: expect.stringMatching(/1018.*asks again after \d\d:\d\d\.$/) });
   hours(0.1);
   await loadCurrentYear();
   expect(fetch).toHaveBeenCalledTimes(1);

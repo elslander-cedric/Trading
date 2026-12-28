@@ -85,8 +85,10 @@ export async function fetchFlexReport(range?: { from: string; to: string }): Pro
   try {
     return await requestReport(credentials, range);
   } catch (error) {
-    if (error instanceof FlexError && isRefusal(error.code)) await startPause(credentials, error.code, error.message);
-    throw error;
+    if (!(error instanceof FlexError && isRefusal(error.code))) throw error;
+    await startPause(credentials, error.code, error.message);
+    // Say until when the app waits, from the first time the refusal is shown.
+    throw new FlexError((await activePause(credentials))?.message ?? error.message, error.code);
   }
 }
 
@@ -128,10 +130,13 @@ export async function loadCurrentYear(): Promise<CurrentYearResult> {
         store.__flexLastError = undefined;
       },
       (error) => {
-        const message = error instanceof FlexError ? error.message : "Unexpected error reading the Flex report.";
-        console.warn(`Flex refresh failed: ${message}`);
-        const backoff = error instanceof FlexPendingError ? PENDING_BACKOFF_MS : ERROR_BACKOFF_MS;
-        store.__flexLastError = { message, retryAt: Date.now() + backoff };
+        const reason = error instanceof FlexError ? error.message : "Unexpected error reading the Flex report.";
+        console.warn(`Flex refresh failed: ${reason}`);
+        const retryAt = Date.now() + (error instanceof FlexPendingError ? PENDING_BACKOFF_MS : ERROR_BACKOFF_MS);
+        // A refusal and a pending report already say when the app asks again.
+        const saysWhen = error instanceof FlexPendingError || (error instanceof FlexError && isRefusal(error.code));
+        const at = new Date(retryAt).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+        store.__flexLastError = { message: saysWhen ? reason : `${reason} The app asks again after ${at}.`, retryAt };
       },
     )
     .finally(() => {
