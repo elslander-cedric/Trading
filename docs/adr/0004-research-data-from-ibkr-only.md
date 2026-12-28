@@ -11,6 +11,13 @@ status: accepted
 > - Keys live in `.env.local`. Providers get the ticker, never anything about the Account.
 > - Finnhub requires its data to be deleted when the subscription ends, while Evidence is kept. Every such item's source therefore starts with the provider's name, so it can be found and deleted.
 
+> **Amended again 2026-12-28: free providers may supply Results Dates too.** IB Gateway has no free source for them (ADR 0005; see docs/research/earnings-calendar-sources.md). Prices and fundamentals still come from IBKR, and nothing paid is added.
+>
+> - Finnhub's free earnings calendar covers US listings. It has no confirmed flag, so its dates are always shown as expected. A date the user enters from the company's own calendar goes first.
+> - Global Earnings API's free plan may follow for European listings, only after a trial by hand by the user. Until then those dates are entered by hand.
+> - A provider may see the tickers of all Positions, the Underlyings of held Options and CFDs, and open Trade Ideas. It never gets quantities, values or anything else about the Account.
+> - Saved Evidence keeps a provider's date, with its source in `facts.nextEarningsSource`, so it can be deleted with the headlines when the provider's terms ask.
+
 The Research Checklist uses only Interactive Brokers' own APIs. Third-party data services, such as Finnhub, SEC EDGAR, EODHD or FMP, are not used. The user chose this on 2026-11-29: one provider, no extra accounts or API keys, and no third-party licence terms to track. Nothing paid is added either: the app uses only data the Account already includes, so no market data, news or Wall Street Horizon subscriptions are bought for it.
 
 ## Consequences

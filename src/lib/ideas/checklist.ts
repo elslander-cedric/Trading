@@ -1,6 +1,7 @@
 import type { BackendQuote, MarketDataType } from "../backend/market";
 import { num, pct } from "../format";
 import { atr, ema, last, range, rsi, volumeRatio, type Bar } from "./indicators";
+import { daysBetween, resultsWhen, type ResultsDate, type ResultsOutcome } from "../results/results";
 import type { EvidenceItem, EvidenceVersion, IdeaInstrument } from "./model";
 
 /**
@@ -14,11 +15,6 @@ export type Quote = {
   changePct: number | null;
   /** "R" (real-time), "D" (delayed), "Z" (frozen) or "Y" (frozen, delayed), as Client Portal's field 6509 had it. */
   availability: string | null;
-  /**
-   * The next earnings date, e.g. "01/28/2027 Aftr Mkt". IB Gateway has no free source for it
-   * (ADR 0005), so it is always null now; the parsing and the warning stay for when one exists.
-   */
-  nextEarnings: string | null;
 };
 
 const AVAILABILITY_CODE: Record<MarketDataType, string> = { "real-time": "R", delayed: "D", frozen: "Z", "delayed-frozen": "Y" };
@@ -31,7 +27,6 @@ export function toQuote(q: BackendQuote | undefined): Quote | null {
     last: q.last ?? q.close,
     changePct,
     availability: q.dataType ? AVAILABILITY_CODE[q.dataType] : null,
-    nextEarnings: null,
   };
 }
 
@@ -41,6 +36,8 @@ export type ChecklistInput = {
   instrument: IdeaInstrument;
   now: Date;
   quote: Quote | null;
+  /** The next Results Date; not used for an ETF. */
+  results: ResultsOutcome;
   /** About two years of daily bars, oldest first. */
   bars: Bar[];
   benchmarks: { name: string; quote: Quote | null; bars: Bar[] }[];
@@ -90,29 +87,17 @@ export function availabilityLabel(code: string | null): string {
   return code ? AVAILABILITY[code[0]] ?? code : "unknown";
 }
 
-/** "01/28/2027 Aftr Mkt" → { date: "2027-01-28", note: "after market" }. */
-export function parseEarnings(raw: string | null): { date: string; note: string } | null {
-  const m = raw?.match(/^(\d{2})\/(\d{2})\/(\d{4})\s*(.*)$/);
-  if (!m) return null;
-  const rest = m[4].trim();
-  const note = /^aftr/i.test(rest) ? "after market" : /^bfr|^bef/i.test(rest) ? "before market" : rest.toLowerCase();
-  return { date: `${m[3]}-${m[1]}-${m[2]}`, note };
-}
-
-export function daysBetween(fromIso: string, toIso: string): number {
-  return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000);
-}
-
 export const EARNINGS_WARNING_DAYS = 14;
 
-/** The warning shown at the top of the checklist, or null. */
-export function earningsWarning(nextEarnings: string | null, today: string, actBy: string | null): string | null {
+/** The warning shown at the top of the checklist, or null. `expected` is a provider's date the company may still change. */
+export function earningsWarning(nextEarnings: string | null, today: string, actBy: string | null, expected = false): string | null {
   if (!nextEarnings) return null;
   const days = daysBetween(today, nextEarnings);
   if (days < 0) return null;
   const gap = "A gap at results can jump straight past a Stop Level.";
-  if (days <= EARNINGS_WARNING_DAYS) return `Earnings ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}. ${gap}`;
-  if (actBy && nextEarnings <= actBy) return `Earnings fall before your act-by date (in ${days} days). ${gap}`;
+  const what = expected ? "Earnings expected" : "Earnings";
+  if (days <= EARNINGS_WARNING_DAYS) return `${what} ${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}. ${gap}`;
+  if (actBy && nextEarnings <= actBy) return `${expected ? "Earnings are expected" : "Earnings fall"} before your act-by date (in ${days} days). ${gap}`;
   return null;
 }
 
@@ -146,21 +131,16 @@ export function buildEvidence(input: ChecklistInput): EvidenceVersion {
   const computed = "IBKR daily bars, computed by the app";
 
   // Upcoming results
-  const earnings = instrument.type === "ETF" ? null : parseEarnings(quote?.nextEarnings ?? null);
+  const known = instrument.type === "ETF" ? null : input.results.known;
+  const addResults = (label: string, r: ResultsDate) =>
+    items.push({ step: "results", label, value: resultsWhen(r, isoDate(now)), source: r.source, asOf: r.checkedAt, ...(r.url ? { url: r.url } : {}) });
   if (instrument.type === "ETF") {
     items.push({ step: "results", label: "Next earnings", value: "Not applicable to an ETF", source: "—", asOf: at });
-  } else if (earnings) {
-    const days = daysBetween(isoDate(now), earnings.date);
-    const when = days < 0 ? `${-days} days ago` : days === 0 ? "today" : `in ${days} days`;
-    items.push({
-      step: "results",
-      label: "Next earnings",
-      value: `${new Date(`${earnings.date}T00:00:00Z`).toLocaleDateString("nl-BE", { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })}${earnings.note ? `, ${earnings.note}` : ""} · ${when}`,
-      source: "IBKR snapshot (Wall Street Horizon)",
-      asOf: at,
-    });
+  } else if (known) {
+    addResults("Next earnings", known);
+    if (input.results.other) addResults("Another source has a different date", input.results.other);
   } else {
-    items.push({ step: "results", label: "Next earnings", value: "Not available", source: "IB Gateway has no free earnings calendar (ADR 0005)", asOf: at });
+    items.push({ step: "results", label: "Next earnings", value: "Not available", source: input.results.reason ?? "No source has a date", asOf: at });
   }
 
   // Market context
@@ -236,7 +216,16 @@ export function buildEvidence(input: ChecklistInput): EvidenceVersion {
     });
   }
 
-  return { gatheredAt: at, items, facts: { last: lastPrice, atr: atrNow, nextEarnings: earnings?.date ?? null } };
+  return {
+    gatheredAt: at,
+    items,
+    facts: {
+      last: lastPrice,
+      atr: atrNow,
+      nextEarnings: known?.date ?? null,
+      ...(known ? { nextEarningsSource: known.source, nextEarningsExpected: known.status === "expected" } : {}),
+    },
+  };
 }
 
 /** The last year of closes with EMA 20/50/200, for the chart. Computed on all bars so the averages are warmed up. */

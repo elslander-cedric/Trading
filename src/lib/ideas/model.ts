@@ -41,6 +41,10 @@ export type EvidenceVersion = {
     atr: number | null;
     /** YYYY-MM-DD of the next earnings release, if known. */
     nextEarnings: string | null;
+    /** Where that date came from. It starts with the provider's name, so a provider's dates can be found and deleted (ADR 0004). */
+    nextEarningsSource?: string;
+    /** True for a provider's date, which the company may not have announced yet. */
+    nextEarningsExpected?: boolean;
   };
 };
 

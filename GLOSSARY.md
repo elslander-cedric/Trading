@@ -239,8 +239,12 @@ A saved intention to buy an Instrument, or to sell or reduce an existing Positio
 _Avoid_: Signal, recommendation, setup, trade plan, wizard
 
 **Research Checklist**:
-The fixed steps that gather Evidence for a Trade Idea: upcoming results, market context, technicals, Analyst Views and news. All of it comes from IBKR, except that free headline providers such as Finnhub, and the Belgian and Dutch regulators' registers of company announcements, add news (ADR 0004). News and Analyst Views are headlines only, each with its provider and time. It lays out facts and gives no verdict or score.
+The fixed steps that gather Evidence for a Trade Idea: upcoming results, market context, technicals, Analyst Views and news. All of it comes from IBKR, except that free headline providers such as Finnhub, and the Belgian and Dutch regulators' registers of company announcements, add news, and Results Dates come from the user or Finnhub (ADR 0004). News and Analyst Views are headlines only, each with its provider and time. It lays out facts and gives no verdict or score.
 _Avoid_: Wizard, analysis, screen
+
+**Results Date**:
+The day a company next publishes its quarterly, half-yearly or annual results. It is entered by the user from the company's own calendar, or expected: a provider's date that the company may not have confirmed. An entered date goes first. ETFs have none.
+_Avoid_: Earnings call, reporting date, event
 
 **Evidence**:
 The facts a Research Checklist gathered, each with its source and time, frozen when the Trade Idea is saved. Refreshing makes a new version and keeps the old one.

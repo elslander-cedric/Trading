@@ -7,10 +7,11 @@ import { toBars, type Bar } from "./indicators";
 import type { EvidenceVersion, IdeaInstrument } from "./model";
 import { gatherNewsEvidence } from "./news-gather";
 import { gatherRegisterEvidence } from "./registers-gather";
+import { resultsFor } from "../results/gather";
 import { runScan } from "./scanner";
 import { scanConids, scanRequest } from "./screener";
 
-/** Gathers the Research Checklist's data, from IBKR through the backend and news from Finnhub and the official registers, and turns it into Evidence. */
+/** Gathers the Research Checklist's data, from IBKR through the backend, Results Dates from the user or Finnhub, and news from Finnhub and the official registers, and turns it into Evidence. */
 
 const VIX_CONID = 13455763; // CBOE Volatility Index, verified 2026-11-29
 const MOVERS = 5;
@@ -63,9 +64,11 @@ export async function gatherChecklist(instrument: IdeaInstrument): Promise<Check
     console.warn("Scanner failed:", error instanceof Error ? error.message : error);
   }
 
+  const now = new Date();
   const evidence = buildEvidence({
     instrument,
-    now: new Date(),
+    now,
+    results: await resultsFor(instrument, now),
     quote: byConid.get(instrument.conid) ?? null,
     bars,
     benchmarks,
