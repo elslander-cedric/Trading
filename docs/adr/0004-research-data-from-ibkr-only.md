@@ -16,6 +16,7 @@ status: accepted
 > - Finnhub's free earnings calendar covers US listings. It has no confirmed flag, so its dates are always shown as expected. A date the user enters from the company's own calendar goes first.
 > - Global Earnings API's free plan may follow for European listings, only after a trial by hand by the user. Until then those dates are entered by hand.
 > - A provider may see the tickers of all Positions, the Underlyings of held Options and CFDs, and open Trade Ideas. It never gets quantities, values or anything else about the Account.
+> - The Results tab shows Finnhub's calendar for every US company it lists, with names from its symbol list. Its revenue estimate only orders companies by rough size and is never shown.
 > - Saved Evidence keeps a provider's date, with its source in `facts.nextEarningsSource`, so it can be deleted with the headlines when the provider's terms ask.
 
 The Research Checklist uses only Interactive Brokers' own APIs. Third-party data services, such as Finnhub, SEC EDGAR, EODHD or FMP, are not used. The user chose this on 2026-11-29: one provider, no extra accounts or API keys, and no third-party licence terms to track. Nothing paid is added either: the app uses only data the Account already includes, so no market data, news or Wall Street Horizon subscriptions are bought for it.

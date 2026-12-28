@@ -1,0 +1,197 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { findUsResultsAction, usWeekAction } from "@/app/results/actions";
+import { addDays, filterDay, firstWeek, lastWeek, type MarketRow } from "@/lib/results/market";
+import type { UsDay, UsWeek } from "@/lib/results/market-gather";
+import { formatResultsDate, HORIZON_DAYS } from "@/lib/results/results";
+
+const SHOWN_PER_DAY = 20;
+const button = "rounded border border-current/20 px-3 py-1 text-sm hover:bg-current/5 disabled:opacity-40";
+const GROUPS = [
+  { session: "before", title: "Before open" },
+  { session: "during", title: "During the day" },
+  { session: "after", title: "After close" },
+  { session: null, title: "Time not known" },
+] as const;
+
+const dayLabel = (iso: string, opts: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", ...opts });
+
+/** Results tab: when US companies are expected to publish results, a week at a time. Loads once the tab is first shown. */
+export function ResultsCalendar() {
+  const root = useRef<HTMLElement>(null);
+  const [today, setToday] = useState<string | null>(null);
+  const [monday, setMonday] = useState<string | null>(null);
+  const [week, setWeek] = useState<UsWeek | null>(null);
+  const [query, setQuery] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const wanted = useRef<string | null>(null);
+
+  const open = useCallback(async (target: string) => {
+    wanted.current = target;
+    setMonday(target);
+    setWeek(null);
+    let result: UsWeek;
+    try {
+      result = await usWeekAction(target);
+    } catch {
+      result = { state: "error", message: "The app's server did not answer." };
+    }
+    if (wanted.current === target) setWeek(result); // a later click may have asked for another week
+  }, []);
+
+  // Every tab is rendered hidden, so wait until this one is on screen before asking Finnhub.
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      observer.disconnect();
+      const now = new Date().toISOString().slice(0, 10);
+      setToday(now);
+      void open(firstWeek(now));
+    });
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [open]);
+
+  const find = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!today) return;
+    setMessage(null);
+    setFinding(true);
+    try {
+      const r = await findUsResultsAction(query);
+      if (r.state === "found") {
+        setQuery(r.symbol);
+        setMessage(`${r.symbol}: expected around ${formatResultsDate(r.date)}.`);
+        const target = firstWeek(r.date);
+        if (target !== monday && target <= lastWeek(today)) void open(target);
+      } else if (r.state === "none") setMessage(`Finnhub lists no date for ${r.symbol} in the next ${HORIZON_DAYS} days.`);
+      else setMessage(r.state === "noKey" ? "Finnhub is not set up (docs/finnhub-setup.md)." : r.message);
+    } catch {
+      setMessage("The app's server did not answer.");
+    } finally {
+      setFinding(false);
+    }
+  };
+
+  return (
+    <section ref={root}>
+      <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
+        US results calendar
+        {monday && (
+          <span className="text-sm font-normal opacity-60">
+            {dayLabel(monday, { day: "numeric", month: "long" })} to {dayLabel(addDays(monday, 4), { day: "numeric", month: "long", year: "numeric" })}
+          </span>
+        )}
+      </h2>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button type="button" className={button} disabled={!today || !monday || monday <= firstWeek(today)} onClick={() => void open(addDays(monday!, -7))}>
+          Previous week
+        </button>
+        <button type="button" className={button} disabled={!today || monday === firstWeek(today)} onClick={() => void open(firstWeek(today!))}>
+          This week
+        </button>
+        <button type="button" className={button} disabled={!today || !monday || monday >= lastWeek(today)} onClick={() => void open(addDays(monday!, 7))}>
+          Next week
+        </button>
+        <form className="flex flex-wrap items-center gap-2 sm:ml-auto" onSubmit={find}>
+          <label className="sr-only" htmlFor="results-search">
+            Ticker or company name
+          </label>
+          <input
+            id="results-search"
+            type="search"
+            value={query}
+            placeholder="Ticker or company name"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setMessage(null);
+            }}
+            className="rounded border border-current/20 bg-transparent px-2 py-1 text-sm"
+          />
+          <button type="submit" className={button} disabled={!today || finding || !query.trim()}>
+            Find next date
+          </button>
+        </form>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
+          Include companies without an analyst estimate (mostly very small)
+        </label>
+        <p role="status">{message}</p>
+      </div>
+
+      {week === null ? (
+        <p className="opacity-60">Loading the week from Finnhub…</p>
+      ) : week.state !== "ok" ? (
+        <p className="rounded-lg border border-dashed border-current/20 p-4 text-sm">
+          {week.state === "noKey" ? "This calendar needs a free Finnhub key: see docs/finnhub-setup.md." : week.message}
+        </p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-5">
+          {week.days.map((d) => (
+            <Day key={`${d.date}-${query}-${showAll}`} day={d} query={query} showAll={showAll} isToday={d.date === today} />
+          ))}
+        </div>
+      )}
+      <p className="mt-3 text-xs opacity-60">
+        Dates are Finnhub&apos;s and only expected: it doesn&apos;t say which ones the company has confirmed, and they can still move. US listings
+        only. Companies with the largest expected revenue come first, as a rough order by size.
+        {week?.state === "ok" && !week.hasNames && " Finnhub's company names could not be loaded, so only tickers are shown and searched."}
+      </p>
+    </section>
+  );
+}
+
+function Day({ day, query, showAll, isToday }: { day: UsDay; query: string; showAll: boolean; isToday: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const matches = day.state === "ok" ? filterDay(day.rows, query, showAll) : [];
+  const shown = expanded ? matches : matches.slice(0, SHOWN_PER_DAY);
+  return (
+    <section className={`min-w-0 rounded-lg border p-3 ${isToday ? "border-[var(--series-1)]" : "border-current/10"}`}>
+      <h3 className="mb-2 text-sm font-semibold">
+        {dayLabel(day.date, { weekday: "short", day: "numeric", month: "short" })}
+        <span className="ml-2 font-normal opacity-60">{isToday ? "today" : ""}</span>
+      </h3>
+      {day.state === "error" ? (
+        <p className="text-xs">{day.message}</p>
+      ) : matches.length === 0 ? (
+        <p className="text-xs opacity-60">
+          {query.trim() ? "No match" : day.rows.length > 0 ? `Only ${day.rows.length} without an estimate` : "None listed"}
+        </p>
+      ) : (
+        <>
+          {GROUPS.map(({ session, title }) => (
+            <Group key={title} title={title} rows={shown.filter((r) => r.session === session)} />
+          ))}
+          {matches.length > SHOWN_PER_DAY && (
+            <button type="button" className="mt-1 text-xs underline underline-offset-2" onClick={() => setExpanded(!expanded)}>
+              {expanded ? "Show fewer" : `Show all ${matches.length}`}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Group({ title, rows }: { title: string; rows: MarketRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="mb-3">
+      <h4 className="mb-1 text-xs uppercase tracking-wide opacity-60">{title}</h4>
+      <ul className="space-y-1 text-sm">
+        {rows.map((r) => (
+          <li key={r.symbol} title={[r.name, r.period].filter(Boolean).join(" · ")}>
+            <span className="font-medium">{r.symbol}</span>
+            {r.published && <span className="ml-1 text-xs opacity-60">published</span>}
+            {r.name && <span className="block truncate text-xs opacity-60">{r.name}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

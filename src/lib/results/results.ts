@@ -46,7 +46,7 @@ export function isIsoDate(value: unknown): value is string {
 
 const FINNHUB_SESSION: Record<string, ResultsSession> = { bmo: "before", dmh: "during", amc: "after" };
 
-export type CalendarRow = { symbol: string; date: string; session: ResultsSession | null; period: string | null; published: boolean };
+export type CalendarRow = { symbol: string; date: string; session: ResultsSession | null; period: string | null; published: boolean; /** Finnhub gives no currency, so only good for a rough order by size. */ revenueEstimate: number | null };
 
 /** Reads Finnhub's /calendar/earnings answer. Rows without a symbol or a real date are skipped. */
 export function parseFinnhubCalendar(json: unknown): CalendarRow[] {
@@ -55,7 +55,16 @@ export function parseFinnhubCalendar(json: unknown): CalendarRow[] {
   return (rows as Record<string, unknown>[]).flatMap((r) => {
     if (typeof r?.symbol !== "string" || !isIsoDate(r.date)) return [];
     const period = Number.isInteger(r.quarter) && Number.isInteger(r.year) ? `Q${r.quarter} ${r.year}` : null;
-    return [{ symbol: r.symbol, date: r.date, session: FINNHUB_SESSION[String(r.hour)] ?? null, period, published: typeof r.epsActual === "number" }];
+    return [
+      {
+        symbol: r.symbol,
+        date: r.date,
+        session: FINNHUB_SESSION[String(r.hour)] ?? null,
+        period,
+        published: typeof r.epsActual === "number",
+        revenueEstimate: typeof r.revenueEstimate === "number" && r.revenueEstimate > 0 ? r.revenueEstimate : null,
+      },
+    ];
   });
 }
 
