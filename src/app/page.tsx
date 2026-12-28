@@ -13,6 +13,7 @@ import { BackendStatusLine } from "./BackendStatus";
 import { CostsSection } from "./CostsSection";
 import { ExportSection } from "./ExportSection";
 import { DividendProjectionSection } from "./DividendProjectionSection";
+import { ResultsSection } from "./ResultsSection";
 import { TradingModeHeader } from "./TradingModeHeader";
 
 const REFRESH_SECONDS = 15;
@@ -52,6 +53,9 @@ export default function Page() {
                 </Suspense>
                 <Suspense fallback={loading("allocation")}>
                   <AllocationSection />
+                </Suspense>
+                <Suspense fallback={loading("upcoming results")}>
+                  <ResultsSection />
                 </Suspense>
               </div>
             ),

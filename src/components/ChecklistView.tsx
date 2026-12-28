@@ -33,7 +33,7 @@ export function ChecklistView({
   chart: ChartSeries[] | null;
   currency: string;
 }) {
-  const warning = earningsWarning(evidence.facts.nextEarnings, today, actBy);
+  const warning = earningsWarning(evidence.facts.nextEarnings, today, actBy, evidence.facts.nextEarningsExpected);
   const at = new Date(evidence.gatheredAt).toLocaleString("nl-BE");
   return (
     <div className="space-y-4">
