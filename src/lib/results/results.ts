@@ -101,7 +101,7 @@ export function resultsWhen(r: ResultsDate, today: string): string {
 
 // --- The list ---
 
-export type ResultsReason = "Position" | "Option" | "CFD" | "Trade Idea";
+export type ResultsReason = "Position" | "Option" | "CFD" | "Trade Idea" | "Followed";
 
 export type Interest = { conid: number; symbol: string; name: string; exchange: string; type: "Stock" | "ETF"; reason: ResultsReason };
 

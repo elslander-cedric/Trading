@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mergeInterests, nextFromCalendar, parseEntered, parseFinnhubCalendar, resolveResults, resultsWhen, sortRows, type ResultsDate } from "./results";
-import { enteredDate, removeEnteredDate, saveEnteredDate } from "./store";
+import { enteredDate, follow, listFollowed, removeEnteredDate, saveEnteredDate, unfollow } from "./store";
 
 vi.mock("server-only", () => ({}));
 
@@ -88,6 +88,18 @@ describe("with a data folder", () => {
     await removeEnteredDate(42);
     expect(await enteredDate(42)).toBeNull();
     await expect(enteredDate(Number("../x"))).rejects.toThrow();
+  });
+
+  it("follows and stops following a Stock, keeping its entered date", async () => {
+    expect(await listFollowed()).toEqual([]);
+    const kbc = { conid: 42, symbol: "KBC", name: "KBC GROUP NV", exchange: "ENEXT.BE", currency: "EUR", type: "Stock" as const };
+    await saveEnteredDate(42, { date: "2027-02-11", session: null, url: null }, now);
+    await follow(kbc, now);
+    await follow(kbc, now);
+    expect(await listFollowed()).toEqual([kbc]);
+    await unfollow(42);
+    expect(await listFollowed()).toEqual([]);
+    expect(await enteredDate(42)).not.toBeNull();
   });
 
   it("asks Finnhub once for US listings and never for others", async () => {

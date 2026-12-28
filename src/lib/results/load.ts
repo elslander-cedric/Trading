@@ -8,8 +8,9 @@ import { loadPortfolioFromBackend } from "../portfolio/load-backend";
 import { prepareEuropean } from "./european-gather";
 import { resultsFor } from "./gather";
 import { mergeInterests, sortRows, type Interest, type ResultsReason, type ResultsRow } from "./results";
+import { listFollowed } from "./store";
 
-/** Upcoming results for Stock Positions, the Stocks behind held Options and CFDs, and open Trade Ideas. */
+/** Upcoming results for Stock Positions, the Stocks behind held Options and CFDs, open Trade Ideas and followed Stocks. */
 
 export type UpcomingResults = { rows: ResultsRow[]; etfs: number; today: string; /** What is missing from the list, and why. */ notes: string[] };
 
@@ -68,6 +69,12 @@ export async function loadUpcomingResults(): Promise<UpcomingResults> {
     }
   } catch (error) {
     notes.push(`Trade Ideas are left out: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  try {
+    for (const instrument of await listFollowed()) add(instrument, "Followed");
+  } catch (error) {
+    notes.push(`Followed Stocks are left out: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   const { companies, etfs } = mergeInterests(interests);

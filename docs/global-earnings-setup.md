@@ -18,6 +18,6 @@ You do these steps yourself. The key is a secret: it goes only into `.env.local`
 
 - **Dates can be wrong.** In a trial, one of ten was a week late, though marked confirmed. The app shows every date as expected. When the day matters, check the company's calendar and enter the date.
 - **10 lookups a day.** Each Stock counts as one and is looked up about once a week. With more than 10 new Stocks, the rest follow on later days. Using the key elsewhere counts too. The day starts at midnight UTC.
-- **What it sees:** your key, and the tickers of European Stocks you research, hold, hold Options or CFDs on, or have an open Trade Idea for. No quantities, values or orders.
+- **What it sees:** your key, and the tickers of European Stocks you research, hold, hold Options or CFDs on, have an open Trade Idea for, or follow. No quantities, values or orders.
 - **Personal use only:** its [terms](https://globalearningsapi.com/terms) forbid publishing its data in bulk, and commercial use on the free plan.
 - **When you stop using it:** delete `.cache/global-earnings.json`. In the saved idea files (ADR 0003), remove the Evidence items whose source starts with "Global Earnings API", and clear `facts.nextEarnings` where `facts.nextEarningsSource` starts with it.

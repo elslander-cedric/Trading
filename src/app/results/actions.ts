@@ -1,10 +1,12 @@
 "use server";
 
-import { refresh } from "next/cache";
-import { findUsResults, loadUsWeek, type FindResult, type UsWeek } from "@/lib/results/market-gather";
+import { contractDetails } from "@/lib/backend/client";
+import { toInstruments } from "@/lib/ideas/instruments";
 import { isWeek } from "@/lib/results/market";
+import { findUsResults, loadUsWeek, type FindResult, type UsWeek } from "@/lib/results/market-gather";
 import { parseEntered } from "@/lib/results/results";
-import { removeEnteredDate, saveEnteredDate } from "@/lib/results/store";
+import { follow, removeEnteredDate, saveEnteredDate, unfollow } from "@/lib/results/store";
+import { refresh } from "next/cache";
 
 /** Server Actions for Results Dates. Any POST can reach them, so every input is checked here. */
 
@@ -29,6 +31,21 @@ export async function saveResultsDateAction(conid: unknown, input: unknown): Pro
 
 export async function removeResultsDateAction(conid: unknown): Promise<ResultsDateResult> {
   return change(() => removeEnteredDate(Number(conid)));
+}
+
+/** Follows a Stock's results. The Instrument is looked up again here rather than taken from the browser. */
+export async function followAction(conid: unknown): Promise<ResultsDateResult> {
+  const id = Number(conid);
+  if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, message: "Not a valid Stock." };
+  return change(async () => {
+    const [instrument] = toInstruments(await contractDetails([id]));
+    if (instrument?.type !== "Stock") throw new Error("Only a Stock can be followed: ETFs publish no results.");
+    await follow(instrument, new Date());
+  });
+}
+
+export async function unfollowAction(conid: unknown): Promise<ResultsDateResult> {
+  return change(() => unfollow(Number(conid)));
 }
 
 /** One week of the US results calendar. `week` is its Monday. */
