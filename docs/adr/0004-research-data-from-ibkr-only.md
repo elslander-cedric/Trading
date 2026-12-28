@@ -14,7 +14,7 @@ status: accepted
 > **Amended again 2026-12-28: free providers may supply Results Dates too.** IB Gateway has no free source for them (ADR 0005; see docs/research/earnings-calendar-sources.md). Prices and fundamentals still come from IBKR, and nothing paid is added.
 >
 > - Finnhub's free earnings calendar covers US listings. It has no confirmed flag, so its dates are always shown as expected. A date the user enters from the company's own calendar goes first.
-> - Global Earnings API's free plan may follow for European listings, only after a trial by hand by the user. Until then those dates are entered by hand.
+> - Global Earnings API's free plan covers Brussels, Amsterdam, Paris and Xetra listings. In a trial of ten Stocks, nine dates were right; the wrong one was marked confirmed too. So its confirmed flag and period labels are ignored, and its dates are always shown as expected. Each ticker is looked up about once a week, within the free limit of 10 a day, and the answers are cached in `.cache/global-earnings.json`.
 > - A provider may see the tickers of all Positions, the Underlyings of held Options and CFDs, and open Trade Ideas. It never gets quantities, values or anything else about the Account.
 > - The Results tab shows Finnhub's calendar for every US company it lists, with names from its symbol list. Its revenue estimate only orders companies by rough size and is never shown.
 > - Saved Evidence keeps a provider's date, with its source in `facts.nextEarningsSource`, so it can be deleted with the headlines when the provider's terms ask.

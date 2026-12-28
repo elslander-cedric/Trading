@@ -13,6 +13,8 @@ vi.mock("../portfolio/load-backend", () => ({
   }),
 }));
 vi.mock("../ideas/store", () => ({ listIdeas: async () => [{ state: "draft", actBy: null, instrument: { conid: 10, symbol: "S10", name: "Name 10", exchange: "ENEXT.BE", currency: "EUR", type: "Stock" } }, { state: "dropped", actBy: null, instrument: { conid: 12, type: "Stock" } }] }));
+const prepared = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("./european-gather", () => ({ prepareEuropean: prepared }));
 vi.mock("./gather", () => ({ resultsFor: async () => ({ known: null, other: null, reason: "none" }) }));
 
 it("lists held Stocks, the Stocks behind Options and open ideas once each, and names what it can't place", async () => {
@@ -22,6 +24,7 @@ it("lists held Stocks, the Stocks behind Options and open ideas once each, and n
     [1, ["Position", "Option"]],
     [10, ["Option", "Trade Idea"]],
   ]);
+  expect(prepared).toHaveBeenCalledTimes(1);
   expect(etfs).toBe(1);
   expect(notes).toEqual(["IBKR gave no contract details for P6, so they are left out."]); // the index Option (4) and the sold Position (7) are not mentioned
 });

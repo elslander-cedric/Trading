@@ -34,6 +34,8 @@ Optional: for realized P&L, dividends and Performance, set up an IBKR Flex Query
 
 Optional: for more headlines in the Research Checklist, add a free Finnhub key as described in [docs/finnhub-setup.md](docs/finnhub-setup.md).
 
+Optional: for expected Results Dates of European Stocks, add a free Global Earnings API key as described in [docs/global-earnings-setup.md](docs/global-earnings-setup.md).
+
 For Stocks listed in Brussels or Amsterdam, the News step also shows 90 days of official company announcements from the Belgian FSMA's STORI register and the Dutch AFM's register. These need no key. Of share buyback notices only the newest is shown, with a count of the rest.
 
 The app and the backend listen only on 127.0.0.1. Only the app's server talks to the backend, and only the backend talks to IB Gateway; the browser never does. The line under the Account status shows whether the backend and IB Gateway are connected. If the backend is not running, the Research Checklist's News and Analyst Views steps say so and the rest of the checklist still works.
@@ -47,7 +49,7 @@ The app used to read IBKR through the Client Portal gateway (ADR 0001). That has
 What changed in the move:
 
 - **Ideas tab:** symbol search, prices, daily bars, the Research Checklist's market data and the Screener come from IB Gateway through the backend. So do the held quantity, "start from a Position" and the exchange rates for sizing. The next Results Date doesn't: IB Gateway has no free source for it (ADR 0005), so it comes from you or Finnhub.
-- **Upcoming results** (Overview tab) lists when the companies behind your Stock Positions, held Options and CFDs, and open Trade Ideas next publish results, soonest first. US dates are Finnhub's and only expected; for other listings, enter the date from the company's calendar, which always goes first. Entered dates are kept in `results-dates/` in the data folder.
+- **Upcoming results** (Overview tab) lists when the companies behind your Stock Positions, held Options and CFDs, and open Trade Ideas next publish results, soonest first. US dates are Finnhub's; dates for Brussels, Amsterdam, Paris and Xetra are Global Earnings API's, looked up about once a week. Both are only expected. A date you enter from the company's own calendar always goes first. Entered dates are kept in `results-dates/` in the data folder.
 - **Results tab:** every US company's expected Results Date from Finnhub, one week at a time up to 17 weeks ahead, grouped by before open and after close, larger companies first. Search filters the week by ticker or name; "Find next date" jumps to a ticker's week. It needs the Finnhub key and has no European companies.
 - **Rebalance tab:** Positions, cash and whether a holding is an ETF or a Stock come from IB Gateway. Right after the backend starts, IBKR may not have said yet whether a holding is an ETF; until then it counts as a Stock.
 - **Performance tab:** the Time-weighted and Money-weighted Return are worked out from the Flex history (each day's Net Liquidation Value and deposits), plus today's Net Liquidation Value from IB Gateway. The Flex history is always the live Account's. Today's value is only added when IB Gateway is logged in to that same Account; on the Paper Account the tab says so and the returns end at the last Flex day.

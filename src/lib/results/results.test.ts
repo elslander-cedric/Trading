@@ -34,8 +34,8 @@ describe("resolveResults", () => {
   it("drops a date that has passed, and says why there is none", () => {
     const past = { ...entered, date: "2026-12-27" };
     expect(resolveResults(past, { state: "ok", result: finnhub }, today).known).toBe(finnhub);
-    expect(resolveResults(past, { state: "notCovered" }, today).reason).toMatch(/has passed.*US listings only/);
-    expect(resolveResults(null, { state: "noKey" }, today).reason).toMatch(/not set up/);
+    expect(resolveResults(past, { state: "none", reason: "Not covered" }, today).reason).toMatch(/has passed.*Not covered/);
+    expect(resolveResults(null, { state: "error", message: "Down" }, today).reason).toBe("Down");
   });
 });
 
@@ -92,13 +92,14 @@ describe("with a data folder", () => {
 
   it("asks Finnhub once for US listings and never for others", async () => {
     vi.stubEnv("FINNHUB_API_KEY", "test-key");
+    vi.stubEnv("GLOBAL_EARNINGS_API_KEY", "");
     const fetch = vi.fn(async (...[]: [url: string, init: RequestInit]) => Response.json({ earningsCalendar: [row("2027-01-28")] }));
     vi.stubGlobal("fetch", fetch);
     const { resultsFor } = await import("./gather");
-    const apple = { conid: 265598, symbol: "AAPL", exchange: "NASDAQ" };
+    const apple = { conid: 265598, symbol: "AAPL", name: "APPLE INC", exchange: "NASDAQ" };
     expect((await resultsFor(apple, now)).known).toMatchObject({ date: "2027-01-28", status: "expected", source: "Finnhub earnings calendar for AAPL" });
     await resultsFor(apple, now);
-    expect((await resultsFor({ conid: 917964, symbol: "KBC", exchange: "ENEXT.BE" }, now)).reason).toMatch(/US listings only/);
+    expect((await resultsFor({ conid: 917964, symbol: "KBC", name: "KBC GROUP NV", exchange: "ENEXT.BE" }, now)).reason).toMatch(/Global Earnings API is not set up/);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls[0][0]).toBe("https://finnhub.io/api/v1/calendar/earnings?from=2026-12-28&to=2027-04-27&symbol=AAPL");
   });

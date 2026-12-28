@@ -12,8 +12,8 @@ export async function ResultsSection() {
       <ResultsPanel rows={rows} today={today} />
       <div className="mt-2 space-y-1 text-xs opacity-60">
         <p>
-          An expected date comes from Finnhub, which doesn&apos;t say whether the company has confirmed it, and it can still move. A date you enter
-          from the company&apos;s own calendar goes first.
+          An expected date comes from Finnhub (US) or Global Earnings API (Brussels, Amsterdam, Paris and Xetra, looked up about once a week). It
+          can be wrong or still move: check the company&apos;s own calendar when the day matters. A date you enter goes first.
           {etfs > 0 && ` ${etfs === 1 ? "1 ETF is" : `${etfs} ETFs are`} left out: ETFs publish no results.`}
         </p>
         {notes.map((n) => (
